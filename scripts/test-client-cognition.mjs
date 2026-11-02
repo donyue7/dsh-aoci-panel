@@ -432,6 +432,23 @@ FIXTURE.reason = null
 state.values = []
 state.cursor = 0
 
+// —— 版本错配：宿主半还是旧版（无 evolution/agent）时提示重启 DSH，而不是静默空表 ——
+const savedEvolution = FIXTURE.evolution
+const savedAgent = FIXTURE.agent
+delete FIXTURE.evolution
+delete FIXTURE.agent
+state.values = []
+state.cursor = 0
+render()
+await new Promise((resolve) => setTimeout(resolve, 10))
+const skewBody = text(render())
+assert.ok(skewBody.includes('宿主半还是旧版'), '缺演进/账本字段时应提示重启 DSH')
+assert.ok(!skewBody.includes('undefined'), '版本错配渲染不应出现 undefined')
+FIXTURE.evolution = savedEvolution
+FIXTURE.agent = savedAgent
+state.values = []
+state.cursor = 0
+
 const AboutCard = mod.__test && mod.__test.AboutCard
 assert.ok(typeof AboutCard === 'function', 'AboutCard 应可用')
 

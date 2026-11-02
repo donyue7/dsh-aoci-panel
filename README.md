@@ -73,6 +73,10 @@ dsh plugin --profile desktop remove dsh-aoci-panel
 **不会写成 0 或 false**，避免消费者把「没查到」误读成「0 源、未对齐」。由索引文本本身可得的数字
 （`entryCount` / `sEntries` / `sPresent` / `sPct`）与账本、约束、地图、资产视图照常可用。
 
+**版本错配**：宿主半（`lib/index.js` + `lib/cognition.js`，需重启 DSH 才换新）与浏览器半（`lib/client.js`，刷新即换新）
+可能短暂不同版本。若返回数据里缺少 `evolution` / `agent`，面板会明确提示「宿主半还是旧版，请重启 DSH」，
+而不是把演进与账本画成空表。
+
 ## 索引文件管控
 
 「索引文件」标签把 AOCI 的三个受管资产当成可直接编辑的文档来管：
