@@ -2,6 +2,36 @@
 
 本文件记录用户可见的变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## 0.8.0 — 2026-11-02
+
+认知视图重做：从「罗列索引事实」改成回答三个问题——项目怎么演进的、AI 做了什么、AOCI 到底是什么。
+
+### 新增
+
+- 「认知」标签改为 5 个子标签：**概览 / 演进 / AI 行动 / 读懂 AOCI / 档案**，首屏一句话结论 + 5 张价值卡 + 最近一次索引更新。
+- 演进：条目数柱状图（`git log -p -- aoci.code.txt` 最近 60 次提交，由增删差额反推每次提交后的条目数）、
+  目录结构变化表（之前 / 现在 / 变化）、逐次提交明细；无索引提交历史时自动退化为账本 `verify` 的 `entry_count` 序列。
+- AI 行动：解析 `.aoci/ledger.jsonl`，统计读全量索引次数与 tokens、写入/移除条目、创作批次、治理检查与最近结果、
+  来源占比（agent / human / policy）、按动作统计、最近 40 件事（中文动作名 + 详情）。
+- 读懂 AOCI：术语卡（AOCI 是什么 / 三个卷 / F·R·A·S / 标签怎么读 / aligned·漂移·基线）+ 一条真实条目的标签解码 +
+  仓库自己的标签字典（`aoci.meta.txt` 分组 chips）+ 写作规则（根卷 Header/Meta）。
+- 档案：原「变更账本 / 开发须知 / 认知地图 / 健康时间线 / 资产清单」整体收进档案，行为保留。
+- `lib/cognition.js` 新增 `parseLedger` / `summarizeLedger` / `parseTagDictionary` / `decodeTag` /
+  `buildSeries` / `ledgerSeries` / `diffDirs`；`parseCommitLog` 同文件先删后加合并为 `update` 并保留旧 `F`（`before`）。
+- 测试：`scripts/test-cognition.mjs` 增至 15 个用例（账本聚合、标签解码、演进曲线、目录差异、真实仓库断言），
+  客户端冒烟覆盖 5 个子标签 + 降级横幅。
+
+### 修复
+
+- **FRAS 切分吞首字符**：`' | R:'` / `' | A:'` / `' | S:'` 是 5 个字符，旧代码用 `+6`，导致 R/A/S 各少首字符
+  （例如 `r` 显示成 `ode:.gitignore`、S 丢失开头一字）。`lib/cognition.js` 与 `lib/index.js` 两处同步改为 `+5`。
+- 变更账本对「更新」条目补上旧 `F`，能看出这次改掉了什么；`op.after` 缺失时回退到 `op.f`。
+
+### 边界
+
+- 仍然是只读视图：只解析 `aoci.*.txt`、`git log -p`、`.aoci/ledger.jsonl`、`.aoci/verify_history`，不写任何 AOCI 资产。
+- `repair_required` 属于正常中间态（随后会被 `update_entry` 消化），不计入「需要注意」。
+
 ## 0.7.0 — 2026-10-28
 
 新增「索引文件」标签页：把 `aoci.txt` / `aoci.meta.txt` / `aoci.code.txt` 纳入面板直接管控。

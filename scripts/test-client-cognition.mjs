@@ -68,6 +68,82 @@ const FIXTURE = {
 			],
 		},
 	],
+	degraded: false,
+	reason: null,
+	recentCommits: [
+		{
+			hash: '4338a14',
+			date: '2026-10-20T17:53:00+08:00',
+			subject: '录单页货品图片加载失败时兜底为内置默认图',
+			changed: 2,
+			adds: 1,
+			updates: 1,
+			removes: 0,
+			delta: 1,
+			ops: [
+				{ kind: 'add', name: 'default-goods.svg', tags: 'ZU3T', dir: 'Gys_Frontend/src/assets', f: '货品默认占位图' },
+				{ kind: 'update', name: 'StoreEntry.vue', tags: 'AB7L', dir: 'Gys_Frontend/src/views/group-buy', f: '门店端录单页', before: '门店端录单页（旧）' },
+			],
+		},
+	],
+	evolution: {
+		basis: 'git',
+		points: [
+			{ hash: 'a1b2c3d', date: '2026-10-19T10:00:00+08:00', subject: '建索引', count: 250, delta: 0, adds: 0, removes: 0, updates: 0, index: 1 },
+			{ hash: '4338a14', date: '2026-10-20T17:53:00+08:00', subject: '录单页兜底图', count: 273, delta: 23, adds: 23, removes: 0, updates: 2, index: 2 },
+		],
+		growth: { from: 250, to: 273, delta: 23, points: 2, commitCount: 2, days: 1.3, dirs: 2 },
+		dirDelta: [{ dir: 'Gys_backend/sql', from: 30, to: 53, delta: 23 }],
+		dirDeltaFrom: { hash: 'a1b2c3d', date: '2026-10-19T10:00:00+08:00', subject: '建索引' },
+	},
+	agent: {
+		available: true,
+		events: 141,
+		firstTs: '2026-10-01T00:00:00.000Z',
+		lastTs: '2026-10-20T10:00:00.000Z',
+		spanDays: 19.4,
+		bySource: { agent: 88, human: 49, policy: 4 },
+		operations: [
+			{ op: 'update_entries_batch', label: '写入条目', count: 60 },
+			{ op: 'overview', label: '读取全量索引', count: 12 },
+		],
+		reads: { overviews: 12, tokens: 384000, semanticFiles: 2100, toolCalls: 12, lookups: 6 },
+		writes: { batches: 60, entries: 82, removes: 9, maintains: 31, finalizes: 24, recoveries: 2, scopeChanges: 1 },
+		checks: { verify: 18, check: 22, lastTs: '2026-10-20T10:00:00.000Z', lastResult: 'ok' },
+		attention: [],
+		days: [{ day: '2026-10-20', total: 9, reads: 3, writes: 4, checks: 2 }],
+		recent: [
+			{ ts: '2026-10-20T10:00:00.000Z', op: 'update_entries_batch', label: '写入条目', source: 'agent', result: 'ok', detail: '写入 2 条条目（2 个对象）' },
+		],
+	},
+	tagDict: {
+		code: {
+			A: { name: 'Layer', map: { A: '应用编排', S: '文档规范', F: '声明配置' } },
+			B: { name: 'Module', map: { B: '核心业务', G: '跨域通用' } },
+			C: { name: 'Importance', map: { 9: '最高', 7: '高', 5: '中等' } },
+			E: { name: 'Scale', map: { L: '大', M: '中', T: '微' } },
+		},
+	},
+	sampleEntry: {
+		id: 'Gys_Frontend/src/views/group-buy/StoreEntry.vue',
+		name: 'StoreEntry.vue',
+		dir: 'Gys_Frontend/src/views/group-buy',
+		tags: 'AB7L',
+		f: '门店端录单页',
+		r: 'code:StoreEntry.api.js',
+		a: '按 storeId 取门店，提交后跳详情',
+		s: '金额一律用分；图片加载失败兜底内置默认图',
+		decoded: {
+			valid: true,
+			parts: [
+				{ letter: 'A', name: 'Layer', code: 'A', label: '应用编排' },
+				{ letter: 'B', name: 'Module', code: 'B', label: '核心业务' },
+				{ letter: 'C', name: 'Importance', code: '7', label: '高' },
+				{ letter: 'E', name: 'Scale', code: 'L', label: '大' },
+			],
+		},
+	},
+	rules: { 'Canonical-Tag-Authoring': 'compact A+B+C+[D]+E', 'FRAS-Discipline': '2' },
 	verifies: [
 		{ file: '20261020T095310Z.txt', time: 1760953990000, result: 'AOCI Verify：Volumes v1候选结构有效', composite: '2ff6535ab35cc97f718ef55e63c8760940d9237b3f7f743564fd7f8a0f2a87ea' },
 	],
@@ -243,23 +319,87 @@ assert.ok(text(first).includes('载入'), '首帧应显示载入中')
 await new Promise((resolve) => setTimeout(resolve, 10))
 let tree = render()
 let body = text(tree)
-for (const expected of ['记忆覆盖', '约束缺口', '索引预算', '治理状态', '最近认知更新', '273 / 273', '24 条', '49.2K / 200K', 'aligned', '4338a14']) {
-	assert.ok(body.includes(expected), '价值卡应包含：' + expected)
+assert.ok(body.includes('这个仓库的 AOCI 认知'), '应有视图标题')
+assert.ok(body.includes('只读视图'), '应说明只读边界')
+// —— 概览：先回答「记住了什么」，再给三个入口 ——
+for (const expected of [
+	'一句话',
+	'AOCI 为这个仓库记住了 273 条认知',
+	'记忆覆盖',
+	'273 / 273',
+	'24 条',
+	'49.2K / 200K',
+	'aligned',
+	'4338a14',
+	'最近一次索引更新',
+	'需要注意',
+]) {
+	assert.ok(body.includes(expected), '概览应包含：' + expected)
 }
-assert.ok(body.includes('＋'), '账本应含新增标记')
-assert.ok(body.includes('default-goods.svg'), '账本应含条目名')
-assert.ok(body.includes('StoreEntry.vue'), '账本应含更新条目')
+assert.ok(body.includes('看演进') && body.includes('看 AI 做了什么') && body.includes('AOCI 是什么'), '概览应给出三个跳转按钮')
 assert.ok(!body.includes('undefined'), '渲染结果不应出现 undefined')
 assert.ok(!body.includes('[object Object]'), '渲染结果不应出现对象泄漏')
 
 /** 点击子视图按钮并重渲染。 */
 function switchTo(label) {
 	const target = nodes(tree).filter((node) => node.type === 'button' && text(node).trim() === label)[0]
-	assert.ok(target, '找不到子视图按钮：' + label)
+	assert.ok(target, '找不到按钮：' + label)
 	target.props.onClick()
 	tree = render()
 	return text(tree)
 }
+
+// —— 演进：条目数怎么长起来的 ——
+const evo = switchTo('演进')
+for (const expected of ['认知规模', '250 → 273', '＋23', '目录结构变化', 'Gys_backend/sql', '逐次提交', '4338a14', '窗口内']) {
+	assert.ok(evo.includes(expected), '演进视图应包含：' + expected)
+}
+assert.ok(evo.includes('不一定是退步'), '应说明条目减少不等于退步')
+assert.ok(!evo.includes('undefined'), '演进视图不应出现 undefined')
+
+// —— AI 行动：模型到底做了什么 ——
+const agent = switchTo('AI 行动')
+for (const expected of [
+	'读过全量索引',
+	'写入认知条目',
+	'领取创作批次',
+	'治理检查',
+	'谁在动这个索引',
+	'按动作统计',
+	'最近 40 件事',
+	'写入条目',
+	'写入 2 条条目',
+]) {
+	assert.ok(agent.includes(expected), 'AI 行动视图应包含：' + expected)
+}
+assert.ok(agent.includes('agent') && agent.includes('human'), '应解释账本来源分类')
+assert.ok(!agent.includes('undefined'), 'AI 行动视图不应出现 undefined')
+
+// —— 读懂 AOCI：术语 + 一条真实条目（标签要解码） ——
+const read = switchTo('读懂 AOCI')
+for (const expected of [
+	'AOCI 是什么',
+	'三个卷各管什么',
+	'Entry 的 F / R / A / S',
+	'标签怎么读',
+	'看一条真实条目',
+	'StoreEntry.vue',
+	'AB7L',
+	'应用编排',
+	'核心业务',
+	'门店端录单页',
+	'金额一律用分',
+	'写作规则',
+]) {
+	assert.ok(read.includes(expected), '读懂视图应包含：' + expected)
+}
+assert.ok(!read.includes('undefined'), '读懂视图不应出现 undefined')
+
+// —— 档案：原来 5 个子视图收进档案，内容不能丢 ——
+const ledger = switchTo('档案')
+assert.ok(ledger.includes('＋'), '变更账本应含新增标记')
+assert.ok(ledger.includes('default-goods.svg'), '变更账本应含条目名')
+assert.ok(ledger.includes('旧'), '更新条目应能看出改掉了什么（before → after）')
 
 const rules = switchTo('开发须知')
 assert.ok(rules.includes('MCP MySQL 只读走只读库'), '开发须知应显示约束正文')
@@ -276,6 +416,21 @@ const assets = switchTo('资产清单')
 assert.ok(assets.includes('.aoci/verify_history'), '资产清单应含历史目录')
 assert.ok(assets.includes('145.0') === false, '不应把目录大小当字节展示')
 assert.ok(assets.includes('—') || assets.includes('缺失'), '目录资产的尺寸应显示占位符')
+
+// —— 降级：治理快照缺失时只显示横幅，不把未知写成 0/false ——
+FIXTURE.degraded = true
+FIXTURE.reason = '治理快照不可用（测试用）'
+state.values = []
+state.cursor = 0
+render()
+await new Promise((resolve) => setTimeout(resolve, 10))
+const degradedBody = text(render())
+assert.ok(degradedBody.includes('治理快照不可用（测试用）'), '应显示降级原因')
+assert.ok(!degradedBody.includes('undefined'), '降级渲染不应出现 undefined')
+FIXTURE.degraded = false
+FIXTURE.reason = null
+state.values = []
+state.cursor = 0
 
 const AboutCard = mod.__test && mod.__test.AboutCard
 assert.ok(typeof AboutCard === 'function', 'AboutCard 应可用')
@@ -365,5 +520,5 @@ assetsBody = text(renderAssets())
 assert.ok(assetsBody.includes('结构校验未通过'), '缺失文件应显示校验不通过')
 assert.ok(assetsBody.includes('文件不存在'), '应显示缺失原因')
 
-console.log('client cognition smoke: OK (5 views + about card + index assets rendered)')
+console.log('client cognition smoke: OK (5 tabs + degraded banner + about card + index assets rendered)')
 
