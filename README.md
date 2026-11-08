@@ -3,6 +3,8 @@
 给 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）用的 AOCI 认知面板插件：在会话视图标签栏
 加一个 **`AOCI`** 标签，点开即可看到**多工作区 AOCI 总览**、当前项目的索引概览、治理状态与条目浏览、
 MCP 绑定诊断与快捷动作；项目尚未构建 AOCI 时，可直接在面板里**引导式初始化**（单仓库或批量）。
+v0.9.0 起还在**「设置」里新增一页 `AOCI 看板`**（`settings.section`），把「所有工作区的索引健康度」
+做成一屏看板：覆盖 / 预算 / 绑定 / 状态分布 / 明细排序，点行看该仓库的细节。
 
 插件通过 DSH 官方插件机制安装（`dsh plugin add`），也可以从插件市场的「发现」页一键安装；
 面板顶栏显示自身版本与可复制的更新命令。
@@ -38,6 +40,7 @@ dsh plugin --profile desktop remove dsh-aoci-panel
 | 初始化 | 单仓库安装向导（未初始化仓库自动出现）+ 多工作区**批量初始化**（多选未初始化工作区，每仓库独立 serverName，顺序执行） |
 | 认知 | 回答「AOCI 对这个仓库做了什么、对开发者有什么用」：5 张价值卡（记忆覆盖 / 约束缺口 / 索引预算 / 治理状态 / 最近认知更新）+ 5 个子视图（变更账本 / 开发须知 / 认知地图 / 健康时间线 / 资产清单），全部来自仓库内既有产物，只读 |
 | 引导 | 顶部「引导」按钮：AOCI 概念、生命周期、面板区块说明、常用 CLI 命令速查 |
+| 设置页看板 | 设置里的独立页 `AOCI 看板`（`settings.section`，order 41）：跨全部注册工作区的 5 个 KPI（已建索引 / 已对齐 / 认知条目 / 索引预算 / MCP 绑定）、状态分布条、条目分布 Top 10、需处理清单（点条可跳仓库）、可搜索可点的明细表（状态 / 条目 / 覆盖 / S / 最后校验）；点任意一行在右侧展开该仓库的覆盖、增长曲线、目录分布与最近校验。整页**只读** |
 
 顶部工具条提供：**标签切换**、**引导**、**版本/更新**（当前版本、最新版本与可复制的更新命令）、
 **数据时间**、**刷新**、**校验**（真实执行一次 `aoci verify`）；
@@ -95,6 +98,26 @@ dsh plugin --profile desktop remove dsh-aoci-panel
 - **校验口径**：根清单首行 / `Format-Version` / 至少一个 `kind=code` 卷；元卷首行 / `#[Tag dictionary: code]`
   / 必需字典行；代码卷复用 `parseVolume` 逐行切 `F / R / A / S`，空卷报错、可疑标签与重复 id 给警告、
   超过 200 KiB 直接拒绝。
+
+## 工作区总览看板（设置页）
+
+会话里的 `AOCI` 标签服务「当前项目」，设置里的 **`AOCI 看板`** 服务「所有项目的索引健康度」。
+它注册在 DSH 的 `settings.section` 座位上（`id: aoci-viz`, `order: 41`），是一整页，而不是塞进某个已有面板。
+
+一屏回答四个问题：
+
+- **我的索引总体健康吗**：5 个 KPI —— 已建索引 / 已对齐 / 认知条目总数 / 索引预算占用 / MCP 绑定数量，
+  外加状态分布条（已对齐 / 需处理 / 未建索引）与冲突数。
+- **哪些仓库拖后腿**：`需处理清单` 只收 attention 级问题（无治理事实 / Recovery / 待处理事务 / 漂移 /
+  Findings），每条给出原因短语，点击跳到该仓库；`条目分布` 用 Top 10 条形图看各仓库规模。
+- **具体某个仓库怎么样**：明细表按「本会话 → 需处理 → 已对齐 → 未建索引」排序，支持按名称 / 路径 / 项目
+  过滤；点行在右下方展开 `仓库细节`（覆盖、带 S 约束、约束缺口、预算、治理结论、待处理事务、增长曲线、
+  目录分布前 6、最近校验），数据来自 `GET /aoci-panel/cognition`。
+- **数据从哪来、新不新**：端点 `GET /aoci-panel/dashboard` 由宿主半聚合（逐工作区 `status --json` +
+  `check --json`，走多工作区同一套缓存），顶栏显示 `数据 HH:MM:SS`，`刷新` 强制重算。
+
+**降级语义与总览一致**：没有治理快照时对齐 / 覆盖率 / 预算 / S 覆盖一律显示 `—`，绝不写成 `0` 或
+`false`；聚合函数在 `lib/viz.js`（纯函数、可单测），端点异常时整页显示错误横幅而不是半张假表。
 
 ## 快捷动作与提示词
 
@@ -296,6 +319,8 @@ GitHub Actions 的 `Market Index` 工作流会在这些时机重新生成并发�
 - **多工作区总览**：`GET /aoci-panel/workspaces` 逐工作区做轻量取数（manifest + `status --json`），
   点行展开时才走单仓库深快照；CLI 不可用时自动降级为**离线只读**（`.aoci/` 基线更新时间 + ledger 尾部的
   最近 verify / check 结论），面板标注离线事实来源。
+- **工作区看板**：`GET /aoci-panel/dashboard` 复用同一套多工作区取数（含同一份内存缓存），再由
+  `lib/viz.js` 把每个工作区压成一行并算 KPI / 状态分布 / Top 10 / 需处理清单；纯只读，没有新增写路径。
 - **绑定诊断**：`GET /aoci-panel/binding` 行级扫描 home + 各 profile 补丁的 `dsh-mcp-client` 行；
   `POST /aoci-panel/fix-binding` 归一 command / `--repo`（写前时间戳备份，保留行 id 与 serverName）。
 - **安装向导**：`GET /aoci-panel/install` 做只读预检；`POST /aoci-panel/install` 执行安装
@@ -324,13 +349,14 @@ dsh-aoci-panel
 ├── icon.svg             # 插件图标（≤256 KiB）
 ├── market/              # DSH 插件市场索引与图标（GitHub Pages 托管）
 └── lib
-    ├── index.js         # 宿主半：/aoci-panel/{state,cognition,entry,verify,workspaces,binding,about,assets} 只读精确路由
+    ├── index.js         # 宿主半：/aoci-panel/{state,cognition,entry,verify,workspaces,dashboard,binding,about,assets} 只读精确路由
     │                    #         + /aoci-panel/{install,action,fix-binding}（GET 预检 / POST 执行）
     │                    #         + /aoci-panel/assets/restore（POST 备份恢复）
     ├── config.js        # 配置默认值、规格化与校验（装载期响亮失败）
     ├── about.js         # 版本比较、registry 更新检查、更新命令生成
     ├── cognition.js     # 认知数据层：条目/约束/目录聚合、git 变更账本、verify 时间线、资产清单（纯 Node，只读）
     ├── assets.js        # 索引文件管控纯函数：名称白名单、EOL/行数/SHA-256、备份命名、三资产结构校验（可单测）
+    ├── viz.js           # 设置页看板聚合纯函数：状态判定、覆盖率/预算/S 汇总、排序、Top 10、需处理清单（可单测）
     ├── bind/            # 合并自 dsh-aoci-bind 的 AOCI 接入工具（零第三方依赖）
     │   ├── index.js     # 工具挂载入口：tools 服务可用时注册 4 个工具
     │   ├── config.js    # 工具配置默认值与规格化
@@ -345,7 +371,7 @@ dsh-aoci-panel
     │   └── prompt.js    # bootstrap 提示词
     └── client.js        # 浏览器半：window.__ModuleLoader__.load 注册 conversation.view 标签页
                          #         含多工作区总览、认知视图、索引文件编辑、绑定诊断、安装向导、
-                         #         批量初始化、版本/更新与引导卡片
+                         #         批量初始化、版本/更新与引导卡片；并注册 settings.section 的 AOCI 看板
 ```
 
 - 宿主半是普通 Cordis 插件（`export { name, inject, apply }`），依赖 `webServer`；它只提供 JSON 端点，
@@ -365,15 +391,16 @@ pwsh -File scripts/install.ps1 -Mode registry  # 发布前用 registry 版本做
 npm run market                                 # 发布后刷新市场索引
 ```
 
-`npm test` 覆盖六层，全部离线、不启动 DSH：
+`npm test` 覆盖七层，全部离线、不启动 DSH：
 
 ```powershell
 node --test scripts/test-cognition.mjs     # 数据层：解析器 + 指标换算 + 本仓库只读采集（TEST_REPO 可覆盖）
 node --test scripts/test-host.mjs          # 宿主半：配置校验 / 版本比较 / 更新检查 / 市场索引
 node --test scripts/test-assets.mjs        # 索引资产层：校验规则 / LF 归一 / 备份命名 / 本仓库三资产自校验
-node --test scripts/test-host-routes.mjs   # 宿主半端点：假 ctx 装载 apply()，资产读写 / CAS / 校验拒绝 / 备份恢复
+node --test scripts/test-viz.mjs           # 看板聚合层：状态优先级 / 空值不冒充 0 / 汇总口径 / 排序与 Top 10
+node --test scripts/test-host-routes.mjs   # 宿主半端点：假 ctx 装载 apply()，资产读写 / CAS / 校验拒绝 / 备份恢复 / 看板空态
 node --test test/bind/*.test.mjs           # 接入工具层：绑定补丁行模型 / 发现 / 工具注册（合并自 dsh-aoci-bind）
-node scripts/test-client-cognition.mjs     # 浏览器半：用微型 React 替身真实渲染 5 个子视图 + 索引文件视图
+node scripts/test-client-cognition.mjs     # 浏览器半：用微型 React 替身真实渲染 5 个子视图 + 索引文件视图 + 看板
 ```
 
 ### 改动如何生效
@@ -415,6 +442,8 @@ CI（`.github/workflows/ci.yml`）在 Windows 与 Ubuntu 上都会跑。
   不写业务文件、不改 `.aoci/baseline.json`；「校验 / 快捷动作 verify」会让 aoci 自己追加
   `.aoci/verify_history` 审计记录（该目录已被 `.aoci/.gitignore` 忽略）。
 - DSH 补丁行追加/归一后需**重启 DSH** 才生效（组合在启动时装配）；面板各处会提醒。**面板绝不自行重启 DSH。**
+  设置页的 `AOCI 看板` 由宿主半注册（`settings.section`），装新版本后同样要重启才会出现在设置里；
+  会话内的 `AOCI` 标签属于浏览器半，保存即热更。
 - 「修复绑定」只归一同一补丁文件里 `--repo` 指向该仓库的行的 command / `--repo`；
   serverName 冲突的**改名**不自动做（会改变会话里的工具命名空间），需人工裁决。
 - 多工作区总览按工作区逐个调 CLI（轻量 `status --json`），工作区很多时首屏会慢一些；

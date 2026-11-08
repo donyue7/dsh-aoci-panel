@@ -21,9 +21,9 @@ import vm from 'node:vm'
 const here = dirname(fileURLToPath(import.meta.url))
 const source = readFileSync(join(here, '..', 'lib', 'client.js'), 'utf8')
 	// 测试钩子：把组件暴露出来（真实运行时导出面不变）
-	.replace('module.exports = {', 'module.exports = { __test: { CognitionView, AboutCard, IndexAssetsView },')
+	.replace('module.exports = {', 'module.exports = { __test: { CognitionView, AboutCard, IndexAssetsView, WorkspaceDashboard },')
 assert.ok(
-	source.includes('__test: { CognitionView, AboutCard, IndexAssetsView }'),
+	source.includes('__test: { CognitionView, AboutCard, IndexAssetsView, WorkspaceDashboard }'),
 	'client.js 导出结构已变化，请更新测试钩子',
 )
 
@@ -233,6 +233,168 @@ const nodes = (node, out = []) => {
 	return out
 }
 
+/** /aoci-panel/dashboard 的响应样例：一个已对齐、一个未对齐、一个未建索引。 */
+const DASHBOARD_FIXTURE = {
+	bin: 'C:\\aoci\\bin\\aoci-rc19.exe',
+	binDir: 'C:\\aoci\\bin',
+	bins: [{ name: 'aoci-rc19.exe', path: 'C:\\aoci\\bin\\aoci-rc19.exe', rank: 19 }],
+	cliVersion: 'aoci 19',
+	dshHome: 'C:\\Users\\19289\\.dsh-harness-next',
+	sessionRepo: 'C:\\Users\\19289\\Desktop\\dsh-aoci-panel',
+	generatedAt: 1761650000000,
+	deep: true,
+	totals: {
+		all: 3,
+		indexed: 2,
+		missing: 1,
+		aligned: 1,
+		attention: 1,
+		entries: 318,
+		sources: 350,
+		coveragePct: 91,
+		sPresent: 190,
+		sEntries: 318,
+		budgetTokens: 62000,
+		budgetTarget: 400000,
+		budgetPct: 16,
+		bindings: 2,
+		conflicts: 0,
+	},
+	stateBuckets: [
+		{ key: 'aligned', label: '已对齐', tone: 'ok', count: 1 },
+		{ key: 'attention', label: '需处理', tone: 'warn', count: 1 },
+		{ key: 'missing', label: '未建索引', tone: 'muted', count: 1 },
+	],
+	bars: [
+		{ id: 'gys', title: 'Gys', path: 'C:\\Users\\19289\\Desktop\\Gys', entries: 273, sPresent: 188, tone: 'ok', state: 'aligned' },
+		{
+			id: 'aoci',
+			title: 'dsh-aoci-panel',
+			path: 'C:\\Users\\19289\\Desktop\\dsh-aoci-panel',
+			entries: 45,
+			sPresent: 2,
+			tone: 'warn',
+			state: 'attention',
+		},
+	],
+	barMax: 273,
+	issues: [
+		{
+			id: 'aoci',
+			title: 'dsh-aoci-panel',
+			path: 'C:\\Users\\19289\\Desktop\\dsh-aoci-panel',
+			state: 'attention',
+			stateLabel: '未对齐',
+			tone: 'warn',
+			reason: '索引与源文件有 3 处漂移',
+		},
+	],
+	rows: [
+		{
+			id: 'gys',
+			title: 'Gys',
+			path: 'C:\\Users\\19289\\Desktop\\Gys',
+			isSession: false,
+			hasIndex: true,
+			project: 'Gys',
+			entries: 273,
+			sources: 273,
+			coveragePct: 100,
+			sEntries: 273,
+			sPresent: 188,
+			aligned: true,
+			recovery: false,
+			pendingTx: 0,
+			findings: 0,
+			driftCount: 0,
+			budgetTokens: 49182,
+			budgetTarget: 200000,
+			budgetPct: 25,
+			budgetStatus: 'healthy',
+			bindings: 1,
+			bindingConflict: false,
+			serverNames: ['aoci-gys'],
+			lastVerify: '2026-10-20T01:53:00.000Z',
+			lastVerifyResult: 'ok',
+			cliError: '',
+			volumeStates: { code: 'ok' },
+			cachedAt: 1761650000000,
+			state: 'aligned',
+			stateLabel: '已对齐',
+			stateTone: 'ok',
+			reason: '',
+		},
+		{
+			id: 'aoci',
+			title: 'dsh-aoci-panel',
+			path: 'C:\\Users\\19289\\Desktop\\dsh-aoci-panel',
+			isSession: true,
+			hasIndex: true,
+			project: 'dsh-aoci-panel',
+			entries: 45,
+			sources: 77,
+			coveragePct: 58,
+			sEntries: 45,
+			sPresent: 2,
+			aligned: false,
+			recovery: false,
+			pendingTx: 0,
+			findings: 0,
+			driftCount: 3,
+			budgetTokens: 12818,
+			budgetTarget: 200000,
+			budgetPct: 6,
+			budgetStatus: 'healthy',
+			bindings: 1,
+			bindingConflict: false,
+			serverNames: ['aoci-dsh-aoci-panel'],
+			lastVerify: '2026-10-28T05:00:00.000Z',
+			lastVerifyResult: 'ok',
+			cliError: '',
+			volumeStates: { code: 'ok' },
+			cachedAt: 1761650000000,
+			state: 'attention',
+			stateLabel: '未对齐',
+			stateTone: 'warn',
+			reason: '索引与源文件有 3 处漂移',
+		},
+		{
+			id: 'new',
+			title: '新项目',
+			path: 'C:\\Users\\19289\\Desktop\\new-project',
+			isSession: false,
+			hasIndex: false,
+			project: '',
+			entries: null,
+			sources: null,
+			coveragePct: null,
+			sEntries: null,
+			sPresent: null,
+			aligned: null,
+			recovery: null,
+			pendingTx: null,
+			findings: null,
+			driftCount: null,
+			budgetTokens: null,
+			budgetTarget: null,
+			budgetPct: null,
+			budgetStatus: '',
+			bindings: 0,
+			bindingConflict: false,
+			serverNames: [],
+			lastVerify: '',
+			lastVerifyResult: '',
+			cliError: '',
+			volumeStates: {},
+			cachedAt: 0,
+			state: 'missing',
+			stateLabel: '未建索引',
+			stateTone: 'warn',
+			reason: '该工作区还没有 aoci.txt',
+		},
+	],
+}
+
 function makeHarness() {
 	const state = { values: [], cursor: 0, effects: [] }
 	const react = {
@@ -282,6 +444,9 @@ const sandbox = {
 						? { ok: true, name: 'aoci.txt', bytes: 4100, lines: 123, sha256: 'c'.repeat(64), hint: '索引已保存；建议再跑一次校验' }
 						: ASSETS_FIXTURE,
 			};
+		}
+		if (target.indexOf('/aoci-panel/dashboard') >= 0) {
+			return { json: async () => DASHBOARD_FIXTURE };
 		}
 		return { json: async () => FIXTURE };
 	},
@@ -537,5 +702,75 @@ assetsBody = text(renderAssets())
 assert.ok(assetsBody.includes('结构校验未通过'), '缺失文件应显示校验不通过')
 assert.ok(assetsBody.includes('文件不存在'), '应显示缺失原因')
 
-console.log('client cognition smoke: OK (5 tabs + degraded banner + about card + index assets rendered)')
+// ---------------------------------------------------------------------------
+// 工作区总览看板（settings.section）：聚合卡 → 状态/条目分布 → 明细表 → 点行看细节
+// ---------------------------------------------------------------------------
+const WorkspaceDashboard = mod.__test && mod.__test.WorkspaceDashboard
+assert.ok(typeof WorkspaceDashboard === 'function', 'WorkspaceDashboard 应可用')
+
+state.values = []
+state.cursor = 0
+state.effects = []
+const renderDashboard = () => {
+	state.cursor = 0
+	state.effects = []
+	const tree = WorkspaceDashboard({})
+	const effects = state.effects.slice()
+	for (const fn of effects) fn()
+	return tree
+}
+
+let dashTree = renderDashboard()
+assert.ok(text(dashTree).includes('正在读取工作区看板'), '首帧应显示载入提示')
+
+await new Promise((resolve) => setTimeout(resolve, 10))
+dashTree = renderDashboard()
+let dashBody = text(dashTree)
+for (const expected of [
+	'工作区总览',
+	'2 / 3',
+	'还有 1 个未建索引',
+	'需处理 1 个',
+	'318',
+	'62.0K / 400K',
+	'无冲突',
+	'状态分布',
+	'条目分布',
+	'dsh-aoci-panel',
+	'工作区明细',
+	'最后校验',
+]) {
+	assert.ok(dashBody.includes(expected), '看板应包含：' + expected)
+}
+assert.ok(!dashBody.includes('undefined'), '看板不应出现 undefined')
+assert.ok(!dashBody.includes('[object Object]'), '看板不应出现 [object Object]')
+
+const dashRows = nodes(dashTree).filter(
+	(node) =>
+		node &&
+		node.props &&
+		typeof node.props.className === 'string' &&
+		node.props.className.indexOf('aoci-viz-tr') === 0 &&
+		node.props.className.indexOf('head') < 0,
+)
+assert.ok(dashRows.length >= 3, '明细表应有 3 行，实际 ' + dashRows.length)
+
+// 点第一行（Gys）：应请求 cognition 并把细节卡渲染出来
+dashRows[0].props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 10))
+dashTree = renderDashboard()
+dashBody = text(dashTree)
+for (const expected of ['仓库细节', '带 S 约束', '目录分布前 6', '最近校验', '只读视图']) {
+	assert.ok(dashBody.includes(expected), '仓库细节应包含：' + expected)
+}
+assert.ok(!dashBody.includes('undefined'), '仓库细节不应出现 undefined')
+
+// 搜索无匹配：应是空态而不是崩掉
+const dashSearch = nodes(dashTree).filter((node) => node.type === 'input' && node.props && node.props.placeholder)[0]
+assert.ok(dashSearch, '应有筛选框')
+dashSearch.props.onChange({ target: { value: '不存在的仓库名' } })
+dashBody = text(renderDashboard())
+assert.ok(dashBody.includes('没有匹配的工作区'), '无匹配时应显示空态')
+
+console.log('client cognition smoke: OK (5 tabs + degraded banner + about card + index assets + workspace dashboard rendered)')
 

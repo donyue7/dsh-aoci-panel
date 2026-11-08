@@ -137,6 +137,33 @@ test('apply 注册索引文件与恢复端点', () => {
   assert.ok(routes.has('/aoci-panel/assets/restore'))
 })
 
+test('apply 注册工作区看板端点', () => {
+  const { routes } = makeRig()
+  assert.ok(routes.has('/aoci-panel/dashboard'), '应注册 /aoci-panel/dashboard')
+})
+
+test('GET dashboard：没有注册工作区时返回空看板，未知值用 null 而不是 0', async () => {
+  const { routes } = makeRig()
+  const binDir = mkdtempSync(path.join(os.tmpdir(), 'aoci-panel-bins-'))
+  try {
+    const res = await call(routes.get('/aoci-panel/dashboard'), {
+      url: '/aoci-panel/dashboard?binDir=' + encodeURIComponent(binDir),
+    })
+    assert.equal(res.status, 200)
+    assert.equal(res.json.totals.all, 0)
+    assert.equal(res.json.totals.entries, null, '没有工作区时条目总数是未知，不是 0')
+    assert.equal(res.json.totals.coveragePct, null)
+    assert.equal(res.json.totals.budgetPct, null)
+    assert.deepEqual(res.json.rows, [])
+    assert.deepEqual(res.json.bars, [])
+    assert.equal(res.json.stateBuckets.length, 3)
+    assert.equal(typeof res.json.binDir, 'string')
+    assert.equal(typeof res.json.generatedAt, 'number')
+  } finally {
+    rmSync(binDir, { recursive: true, force: true })
+  }
+})
+
 test('GET assets：三资产可读且通过结构校验', async () => {
   const repo = makeRepo()
   try {
