@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-09-21T10:59:07Z",
-  "updated_at": "2026-11-08T12:47:08Z",
+  "updated_at": "2026-11-08T13:06:48Z",
   "files": {
     ".gitattributes": {
       "sha256": "21fa16a2122e2b0360b47502c577428b645437e08e9e87ffba661f84853cb476",
@@ -38,9 +38,9 @@
     },
     "CHANGELOG.md": {
       "role": "index",
-      "sha256": "76fc7499bcd56cac482529dd091170415229c969b6a39fe058b428cb41ac4e1c",
-      "size": 11009,
-      "normalized_sha256": "76fc7499bcd56cac482529dd091170415229c969b6a39fe058b428cb41ac4e1c"
+      "sha256": "1194930b2d275183e946beb12865c6711b7a92876a2408aec660c685afbb641f",
+      "size": 11245,
+      "normalized_sha256": "1194930b2d275183e946beb12865c6711b7a92876a2408aec660c685afbb641f"
     },
     "LICENSE": {
       "sha256": "f7f1093d1931ba37008efa8c8417435e7a497f20731189b97171252ea29dd26c",
@@ -49,15 +49,15 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "5e8fcb3529e4af2c9355ef52dcfa02a6822a8f46ad4e7e6bca07a23f752130e7",
-      "size": 38536,
-      "normalized_sha256": "5e8fcb3529e4af2c9355ef52dcfa02a6822a8f46ad4e7e6bca07a23f752130e7"
+      "sha256": "887670b4b28d6f559d64a324457b2cda596e22770e0da31cf6fb04a6ca34108d",
+      "size": 38961,
+      "normalized_sha256": "887670b4b28d6f559d64a324457b2cda596e22770e0da31cf6fb04a6ca34108d"
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "ec6873400b51cc0689a86cbb627e47fa4d39387dea2ade2c724735ff86202bd0",
-      "size": 33924,
-      "normalized_sha256": "ec6873400b51cc0689a86cbb627e47fa4d39387dea2ade2c724735ff86202bd0"
+      "sha256": "114e113f8787673c2eda2fd976414099238b2547b6c1fc782f11b42bbd9dd24c",
+      "size": 34217,
+      "normalized_sha256": "114e113f8787673c2eda2fd976414099238b2547b6c1fc782f11b42bbd9dd24c"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -162,9 +162,9 @@
     },
     "lib/client.js": {
       "role": "index",
-      "sha256": "6d8dcbc24207201b2b9801e3508ef023f1476467b9ee178abe5a58de558bf481",
-      "size": 139666,
-      "normalized_sha256": "6d8dcbc24207201b2b9801e3508ef023f1476467b9ee178abe5a58de558bf481"
+      "sha256": "38f9ed5b98ef68f81971fcdd292fd6bc94fbc328b6e66068d149797153405b1e",
+      "size": 139874,
+      "normalized_sha256": "38f9ed5b98ef68f81971fcdd292fd6bc94fbc328b6e66068d149797153405b1e"
     },
     "lib/cognition.js": {
       "role": "index",
@@ -257,9 +257,9 @@
     },
     "scripts/test-client-cognition.mjs": {
       "role": "index",
-      "sha256": "eb66fbb12eb29174713cd97b44717809567c04fd737faae1becdd7a693040cde",
-      "size": 27356,
-      "normalized_sha256": "eb66fbb12eb29174713cd97b44717809567c04fd737faae1becdd7a693040cde"
+      "sha256": "4c05827d29a8fe10d74d5979823ab52a5dea8aa1663719046d6f42555f3e1045",
+      "size": 27789,
+      "normalized_sha256": "4c05827d29a8fe10d74d5979823ab52a5dea8aa1663719046d6f42555f3e1045"
     },
     "scripts/test-cognition.mjs": {
       "role": "index",

@@ -772,5 +772,10 @@ dashSearch.props.onChange({ target: { value: '不存在的仓库名' } })
 dashBody = text(renderDashboard())
 assert.ok(dashBody.includes('没有匹配的工作区'), '无匹配时应显示空态')
 
-console.log('client cognition smoke: OK (5 tabs + degraded banner + about card + index assets + workspace dashboard rendered)')
+// 会话面板（conversation.view）也提供同一个看板：注册页签与渲染分支必须同时存在
+assert.ok(source.includes('["board", "看板"]'), 'AOCI 面板应提供「看板」页签')
+assert.ok(source.includes('if (tab === "board")'), 'AOCI 面板应有看板渲染分支')
+assert.ok(source.includes('react.createElement(WorkspaceDashboard, {'), '面板看板应复用 WorkspaceDashboard 组件')
+
+console.log('client cognition smoke: OK (panel tabs incl. board + degraded banner + about card + index assets + workspace dashboard rendered)')
 

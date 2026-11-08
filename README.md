@@ -32,6 +32,7 @@ dsh plugin --profile desktop remove dsh-aoci-panel
 
 | 标签 | 内容 |
 | --- | --- |
+| 看板 | 会话面板里的同一块跨工作区看板（复用 `WorkspaceDashboard`）：5 个 KPI、状态分布条、条目分布 Top 10、需处理清单、可搜索明细表，点行看仓库细节；与设置页 `AOCI 看板` 数据与交互一致 |
 | 多工作区 | 一屏聚合所有注册 DSH 工作区的 AOCI 状态：是否 aligned / 需作者化 / Recovery / 待处理事务 / 报告待处理 / 条目数 / 各卷状态 / 最后 verify 时间与结果 / 绑定的 serverName 与工具命名空间；支持搜索与三种排序（名称 / 条目数 / 治理状态），点行展开单仓库深取详情 + 快捷动作 |
 | 单仓库 | 索引概览（项目、布局、条目数、各卷、composite_identity、基线、最近 verify、待处理报告、最近操作）；治理状态（对齐结论、漂移明细、预算水位、Scope 规则、Findings、CLI 通道）；条目浏览（按路径/标签/F 搜索，展开完整 `F / R / A / S`，标签按元卷词典解义） |
 | 绑定诊断 | 该仓库绑定的 MCP `serverName` 与工具命名空间（`mcp__<serverName>__`）；检测 serverName 冲突、未绑定、绑错仓库（`--repo` 不一致）、旧二进制（rc 版本落后）；一键「修复绑定」归一 command / `--repo`（写前备份，保留行 id 与 serverName）；给出可直接粘贴的 Agent 提示词（bootstrap / 绑定自检） |
@@ -99,10 +100,11 @@ dsh plugin --profile desktop remove dsh-aoci-panel
   / 必需字典行；代码卷复用 `parseVolume` 逐行切 `F / R / A / S`，空卷报错、可疑标签与重复 id 给警告、
   超过 200 KiB 直接拒绝。
 
-## 工作区总览看板（设置页）
+## 工作区总览看板（设置页 + 会话面板「看板」页签）
 
 会话里的 `AOCI` 标签服务「当前项目」，设置里的 **`AOCI 看板`** 服务「所有项目的索引健康度」。
-它注册在 DSH 的 `settings.section` 座位上（`id: aoci-viz`, `order: 41`），是一整页，而不是塞进某个已有面板。
+它注册在 DSH 的 `settings.section` 座位上（`id: aoci-viz`, `order: 41`），是一整页，而不是塞进某个已有面板；
+同一个 `WorkspaceDashboard` 组件也挂在 `AOCI` 会话面板的**「看板」页签**上，两处数据与交互完全一致。
 
 一屏回答四个问题：
 
