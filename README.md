@@ -6,6 +6,9 @@ MCP 绑定诊断与快捷动作；项目尚未构建 AOCI 时，可直接在面�
 v0.9.0 起还在**「设置」里新增一页 `AOCI 看板`**（`settings.section`），把「所有工作区的索引健康度」
 做成一屏看板：覆盖 / 预算 / 绑定 / 状态分布 / 明细排序，点行看该仓库的细节。
 
+v0.10.0 起，`AOCI` 面板新增**「批次校验」页签**：粘贴候选条目即可在提交前本地预检 FRAS 限额、
+Tag 形态、A / R 项数与 R 目标（悬空 / 同名歧义），同一套规则也以 MCP 工具 `aoci_validate_batch` 暴露给 Agent。
+
 插件通过 DSH 官方插件机制安装（`dsh plugin add`），也可以从插件市场的「发现」页一键安装；
 面板顶栏显示自身版本与可复制的更新命令。
 
@@ -38,6 +41,7 @@ dsh plugin --profile desktop remove dsh-aoci-panel
 | 绑定诊断 | 该仓库绑定的 MCP `serverName` 与工具命名空间（`mcp__<serverName>__`）；检测 serverName 冲突、未绑定、绑错仓库（`--repo` 不一致）、旧二进制（rc 版本落后）；一键「修复绑定」归一 command / `--repo`（写前备份，保留行 id 与 serverName）；给出可直接粘贴的 Agent 提示词（bootstrap / 绑定自检） |
 | 索引文件 | `aoci.txt` / `aoci.meta.txt` / `aoci.code.txt` 的可视化编辑：读取即做结构校验（首行、Format-Version、code 卷 / 字典、条目解析与重复 id、单文件 200 KiB 上限），保存前用 sha256 做 CAS（文件被别处改过就拒绝）+ 自动备份到 `.aoci/<文件名>.<时间戳>.bak`，可一键从备份恢复；只允许这三个受管资产，其余 AOCI 资产仍由 CLI / MCP 维护 |
 | 接入工具 | 合并自 `dsh-aoci-bind` 的 4 个 Agent 工具：`aoci_bind_status` / `aoci_bind_repair` / `aoci_project_init` / `aoci_doctor` —— 让 Agent 自己发现未绑定工作区、诊断与修复 MCP 绑定、初始化并体检（见「AOCI 接入工具」） |
+| 批次校验 | 提交候选批次前的本地预检（Preflight）：粘贴 `aoci_maintain` 给的完整条目，一次看清 FRAS 双上限（runes + token，按 C 档换算）、Tag 形态、A / R 项数、R 目标是否悬空或 basename 歧义、candidate_id / source_sha256 形态；可选基准仓库以使用真实字典与受管文件集。只读，不写索引（同一套规则也以 MCP 工具 `aoci_validate_batch` 暴露给 Agent） |
 | 初始化 | 单仓库安装向导（未初始化仓库自动出现）+ 多工作区**批量初始化**（多选未初始化工作区，每仓库独立 serverName，顺序执行） |
 | 认知 | 回答「AOCI 对这个仓库做了什么、对开发者有什么用」：5 张价值卡（记忆覆盖 / 约束缺口 / 索引预算 / 治理状态 / 最近认知更新）+ 5 个子视图（变更账本 / 开发须知 / 认知地图 / 健康时间线 / 资产清单），全部来自仓库内既有产物，只读 |
 | 引导 | 顶部「引导」按钮：AOCI 概念、生命周期、面板区块说明、常用 CLI 命令速查 |
@@ -99,6 +103,23 @@ dsh plugin --profile desktop remove dsh-aoci-panel
 - **校验口径**：根清单首行 / `Format-Version` / 至少一个 `kind=code` 卷；元卷首行 / `#[Tag dictionary: code]`
   / 必需字典行；代码卷复用 `parseVolume` 逐行切 `F / R / A / S`，空卷报错、可疑标签与重复 id 给警告、
   超过 200 KiB 直接拒绝。
+
+## 批次校验（Preflight）
+
+`AOCI` 面板的**「批次校验」页签**，以及 MCP 工具 **`aoci_validate_batch`**，解决同一个问题：
+`aoci_update_entry` 只在提交后报错，而且一次只报一类，整批被拒后又要重抄 `candidate_id` / `source_sha256`。
+预检把这些**能本地算出来的确定性错误**提前一次报全。
+
+- **输入**：每行一条完整条目 `<path>[<tag>]: F:… | R:… | A:… | S:…`（行首 `#` 当注释）。
+- **可选基准仓库**：选中后读该仓库的 `aoci.meta.txt`（标签字典）与 `aoci.code.txt`（受管对象集），
+  从而校验 Tag 字母、`R` 的 `code:` 目标是否存在、以及 basename 重名歧义；不选则只校验限额与 Tag 语法。
+- **校验项**：F ≤ 160 runes；R ≤ 360 runes / 8 项；A ≤ 400 runes / 6 项；S 的 rune 与 token 双上限按 C 档
+  （C1-4 40 tokens / C5-7 80 / C8 140 / C9 200）；R 的 token 上限（C1-4 50 / C5-7 90 / C8 140 / C9 180）；
+  Tag 必须是 compact `A+B+C(数字)+[D]+E`；A 按 ASCII 逗号 / 分号 / 顿号切分；批内重复路径；
+  `candidate_id` / `source_sha256` 必须是 64 位十六进制。
+- **输出**：`ok / checked / counts{errors,warnings} / byField / findings[] / context / nextActions / checkedAt`；
+  面板按 级别 / 路径 / 字段 / 规则 / 说明 列表展示，并在底部给出「修正后重新预检」「原样提交该批次」的下一步。
+- **只读**：不写索引、不碰 Baseline、不调用 `aoci_maintain` / `verify`；服务端 `aoci_update_entry` 仍是最终裁决。
 
 ## 工作区总览看板（设置页 + 会话面板「看板」页签）
 
@@ -359,6 +380,7 @@ dsh-aoci-panel
     ├── cognition.js     # 认知数据层：条目/约束/目录聚合、git 变更账本、verify 时间线、资产清单（纯 Node，只读）
     ├── assets.js        # 索引文件管控纯函数：名称白名单、EOL/行数/SHA-256、备份命名、三资产结构校验（可单测）
     ├── viz.js           # 设置页看板聚合纯函数：状态判定、覆盖率/预算/S 汇总、排序、Top 10、需处理清单（可单测）
+    ├── preflight.js     # 批次预检纯函数：FRAS 双上限（runes/token 按 C 档）、Tag 形态、A/R 项数、R 目标存在性与 basename 歧义（可单测）
     ├── bind/            # 合并自 dsh-aoci-bind 的 AOCI 接入工具（零第三方依赖）
     │   ├── index.js     # 工具挂载入口：tools 服务可用时注册 4 个工具
     │   ├── config.js    # 工具配置默认值与规格化
@@ -400,9 +422,10 @@ node --test scripts/test-cognition.mjs     # 数据层：解析器 + 指标换�
 node --test scripts/test-host.mjs          # 宿主半：配置校验 / 版本比较 / 更新检查 / 市场索引
 node --test scripts/test-assets.mjs        # 索引资产层：校验规则 / LF 归一 / 备份命名 / 本仓库三资产自校验
 node --test scripts/test-viz.mjs           # 看板聚合层：状态优先级 / 空值不冒充 0 / 汇总口径 / 排序与 Top 10
+node --test scripts/test-preflight.mjs     # 批次预检：FRAS 限额口径（runes + token）/ Tag / 项数 / R 悬空与歧义 / 身份形态
 node --test scripts/test-host-routes.mjs   # 宿主半端点：假 ctx 装载 apply()，资产读写 / CAS / 校验拒绝 / 备份恢复 / 看板空态
 node --test test/bind/*.test.mjs           # 接入工具层：绑定补丁行模型 / 发现 / 工具注册（合并自 dsh-aoci-bind）
-node scripts/test-client-cognition.mjs     # 浏览器半：用微型 React 替身真实渲染 5 个子视图 + 索引文件视图 + 看板
+node scripts/test-client-cognition.mjs     # 浏览器半：用微型 React 替身真实渲染 5 个子视图 + 索引文件视图 + 看板 + 批次校验
 ```
 
 ### 改动如何生效

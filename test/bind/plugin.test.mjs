@@ -10,11 +10,11 @@ async function rawConfig(overrides = {}) {
   return { home, profile: 'desktop', legacyHome: 'off', aociBinary: path.join(home, 'none.exe'), ...overrides };
 }
 
-test('mounting registers exactly the four AOCI binding tools', async () => {
+test('mounting registers exactly the five AOCI binding tools', async () => {
   const host = fakeHost();
   apply(host.ctx, await rawConfig());
   const names = host.tools.map((tool) => tool.name).sort();
-  assert.deepEqual(names, ['aoci_bind_repair', 'aoci_bind_status', 'aoci_doctor', 'aoci_project_init']);
+  assert.deepEqual(names, ['aoci_bind_repair', 'aoci_bind_status', 'aoci_doctor', 'aoci_project_init', 'aoci_validate_batch']);
   for (const tool of host.tools) {
     assert.equal(typeof tool.description, 'string');
     assert.ok(tool.description.length > 20);
@@ -46,7 +46,7 @@ test('promptSection is opt-in and adds one section', async () => {
 test('a malformed config never throws out of apply', async () => {
   const host = fakeHost();
   assert.doesNotThrow(() => apply(host.ctx, { home: 42, scanRoots: 'nope', initTimeoutMs: -1 }));
-  assert.equal(host.tools.length, 4, 'the plugin falls back to defaults and still mounts');
+  assert.equal(host.tools.length, 5, 'the plugin falls back to defaults and still mounts');
 });
 
 test('DEFAULT_CONFIG documents every shipped default', () => {

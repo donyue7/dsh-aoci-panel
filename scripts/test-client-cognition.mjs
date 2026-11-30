@@ -21,9 +21,9 @@ import vm from 'node:vm'
 const here = dirname(fileURLToPath(import.meta.url))
 const source = readFileSync(join(here, '..', 'lib', 'client.js'), 'utf8')
 	// 测试钩子：把组件暴露出来（真实运行时导出面不变）
-	.replace('module.exports = {', 'module.exports = { __test: { CognitionView, AboutCard, IndexAssetsView, WorkspaceDashboard },')
+	.replace('module.exports = {', 'module.exports = { __test: { CognitionView, AboutCard, IndexAssetsView, WorkspaceDashboard, BatchPreflightView },')
 assert.ok(
-	source.includes('__test: { CognitionView, AboutCard, IndexAssetsView, WorkspaceDashboard }'),
+	source.includes('__test: { CognitionView, AboutCard, IndexAssetsView, WorkspaceDashboard, BatchPreflightView }'),
 	'client.js 导出结构已变化，请更新测试钩子',
 )
 
@@ -419,6 +419,20 @@ function makeHarness() {
 	return { react, state }
 }
 
+
+/** /aoci-panel/preflight 的响应样例：一条通过、零 finding。 */
+const PREFLIGHT_FIXTURE = {
+	ok: true,
+	repo: 'C:\\Users\\19289\\Desktop\\Gys',
+	checked: 1,
+	counts: { errors: 0, warnings: 0 },
+	byField: {},
+	findings: [],
+	context: '字典与受管集合来自 C:\\\\Users\\\\19289\\\\Desktop\\\\Gys（受管对象 497 个）',
+	nextActions: ['预检通过：可以原样提交该批次（MCP 的 aoci_update_entry，或 CLI 的 aoci update-entry）'],
+	checkedAt: '2026-11-30T04:30:00.000Z',
+}
+
 let loaded = null
 const { react, state } = makeHarness()
 const sandbox = {
@@ -447,6 +461,9 @@ const sandbox = {
 		}
 		if (target.indexOf('/aoci-panel/dashboard') >= 0) {
 			return { json: async () => DASHBOARD_FIXTURE };
+		}
+		if (target.indexOf('/aoci-panel/preflight') >= 0) {
+			return { json: async () => PREFLIGHT_FIXTURE };
 		}
 		return { json: async () => FIXTURE };
 	},
@@ -777,5 +794,51 @@ assert.ok(source.includes('["board", "看板"]'), 'AOCI 面板应提供「看板
 assert.ok(source.includes('if (tab === "board")'), 'AOCI 面板应有看板渲染分支')
 assert.ok(source.includes('react.createElement(WorkspaceDashboard, {'), '面板看板应复用 WorkspaceDashboard 组件')
 
-console.log('client cognition smoke: OK (panel tabs incl. board + degraded banner + about card + index assets + workspace dashboard rendered)')
+// ---------------------------------------------------------------------------
+// 批次校验（preflight）：粘贴条目 → 预检 → 计数/上下文/下一步，且不出现 undefined
+// ---------------------------------------------------------------------------
+const BatchPreflightView = mod.__test && mod.__test.BatchPreflightView
+assert.ok(typeof BatchPreflightView === 'function', 'BatchPreflightView 应可用')
+
+state.values = []
+state.cursor = 0
+state.effects = []
+const renderPf = () => {
+	state.cursor = 0
+	state.effects = []
+	const tree = BatchPreflightView({ repo: 'C:\\Users\\19289\\Desktop\\Gys', repos: [{ title: 'Gys', path: 'C:\\Users\\19289\\Desktop\\Gys' }] })
+	const effects = state.effects.slice()
+	for (const fn of effects) fn()
+	return tree
+}
+
+let pfTree = renderPf()
+let pfBody = text(pfTree)
+for (const expected of ['批次校验（Preflight）', '候选条目', '校验基准', '预检', '清空']) {
+	assert.ok(pfBody.includes(expected), '预检视图应包含：' + expected)
+}
+
+const pfArea = nodes(pfTree).filter((node) => node.type === 'textarea')[0]
+assert.ok(pfArea, '应有候选条目输入框')
+pfArea.props.onChange({ target: { value: 'lib/index.js[EE9L]: F:宿主入口 | R:code:lib/preflight.js | A:- | S:-' } })
+
+pfTree = renderPf()
+const pfRun = nodes(pfTree).filter((node) => node.type === 'button' && text(node) === '预检')[0]
+assert.ok(pfRun, '应有预检按钮')
+pfRun.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 10))
+
+pfTree = renderPf()
+pfBody = text(pfTree)
+for (const expected of ['预检通过', '错误 0', '警告 0', '候选 1', '受管对象 497 个', '预检通过：可以原样提交该批次', '校验时间']) {
+	assert.ok(pfBody.includes(expected), '预检结果应包含：' + expected)
+}
+assert.ok(!pfBody.includes('undefined'), '预检结果不应出现 undefined')
+assert.ok(!pfBody.includes('[object Object]'), '预检结果不应出现 [object Object]')
+
+// 会话面板也必须提供「批次校验」页签与渲染分支
+assert.ok(source.includes('["preflight", "批次校验"]'), 'AOCI 面板应提供「批次校验」页签')
+assert.ok(source.includes('if (tab === "preflight")'), 'AOCI 面板应有批次校验渲染分支')
+
+console.log('client cognition smoke: OK (panel tabs incl. board/preflight + degraded banner + about card + index assets + workspace dashboard + batch preflight rendered)')
 

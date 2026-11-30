@@ -340,3 +340,61 @@ test('POST restore：备份名穿越与非 .bak 后缀被拒绝', async () => {
     rmSync(repo, { recursive: true, force: true })
   }
 })
+
+test('apply 注册批次预检端点', () => {
+  const { routes } = makeRig()
+  assert.ok(routes.has('/aoci-panel/preflight'), '应注册 /aoci-panel/preflight')
+})
+
+test('POST preflight：合法条目通过，且不回传未声明的字段', async () => {
+  const { routes } = makeRig()
+  const res = await call(routes.get('/aoci-panel/preflight'), {
+    method: 'POST',
+    body: { entries: [{ path: 'lib/index.js', entry: 'lib/index.js[EE9L]: F:宿主入口 | R:- | A:- | S:-' }] },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.ok, true)
+  assert.equal(res.json.checked, 1)
+  assert.deepEqual(res.json.counts, { errors: 0, warnings: 0 })
+  assert.match(res.json.context, /未提供仓库/)
+  assert.equal(res.json.findings.length, 0)
+})
+
+test('POST preflight：带仓库时用真实字典与受管集合校验', async () => {
+  const repo = makeRepo()
+  try {
+    const { routes } = makeRig()
+    const longS = '中'.repeat(150)
+    const res = await call(routes.get('/aoci-panel/preflight'), {
+      method: 'POST',
+      body: {
+        repo,
+        entries: [
+          { path: 'lib/index.js', entry: 'lib/index.js[FQT3]: F:入口 | R:code:lib/index.js | A:- | S:-' },
+          { path: 'lib/index.js', entry: `lib/index.js[EE7L]: F:入口 | R:code:missing.js | A:- | S:${longS}` },
+        ],
+      },
+    })
+    assert.equal(res.status, 200)
+    assert.equal(res.json.ok, false)
+    assert.match(res.json.context, /受管对象 \d+ 个/)
+    const codes = res.json.findings.map((item) => item.rule_code)
+    assert.ok(codes.includes('fras_tag_invalid'), '非法 Tag 应被点名')
+    assert.ok(codes.includes('fras_relation_target_missing'), '悬空 R 应被点名')
+    assert.ok(codes.includes('entry_field_budget_exceeded'), 'S 超 token 预算应被点名')
+    assert.ok(codes.includes('fras_duplicate_in_batch'), '重复路径应被点名')
+    assert.ok(Array.isArray(res.json.nextActions) && res.json.nextActions.length > 0)
+    assert.equal(typeof res.json.checkedAt, 'string')
+  } finally {
+    rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+test('POST preflight：非法请求体给出可读错误', async () => {
+  const { routes } = makeRig()
+  const empty = await call(routes.get('/aoci-panel/preflight'), { method: 'POST', body: { entries: [] } })
+  assert.equal(empty.json.ok, false)
+  assert.match(empty.json.error, /entries 为空/)
+  const missing = await call(routes.get('/aoci-panel/preflight'), { method: 'POST', body: {} })
+  assert.match(missing.json.error, /entries/)
+})

@@ -2,6 +2,37 @@
 
 本文件记录用户可见的变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## 0.10.0 — 2026-11-30
+
+新增 **批次预检（Preflight）**：在提交 `aoci_update_entry` 之前，把「机器知道答案、却只在提交后一次性报一条」的机械性错误提前到本地一次报全。这是 6 个工作区反馈里共同的 P0。
+
+### 新增
+
+- `lib/preflight.js`：确定性校验纯函数（不联网、不落盘）。覆盖 F ≤ 160 runes、R ≤ 360 runes / 8 项、
+  A ≤ 400 runes / 6 项、S 双上限（按 C 档换算 rune 与 token：C1-4 40 tokens、C5-7 80、C8 140、C9 200）、
+  R token 上限（C1-4 50 / C5-7 90 / C8 140 / C9 180）、compact Tag `A+B+C(数字)+[D]+E` 形态与字典字母、
+  A 的 ASCII 逗号 / 分号 / 顿号切分项数、R 的 `code:` 规范身份与目标存在性 / 同名 basename 歧义、
+  以及 candidate_id / source_sha256 形态与批内重复路径。
+- 新 MCP 工具 **`aoci_validate_batch`**（合并进 `lib/bind/tools.js`）：传 `repo` 时读该仓库的
+  `aoci.meta.txt` 与 `aoci.code.txt` 作为标签字典与受管文件集，逐条返回 finding（错误码与 CLI 同口径：
+  `fras_s_too_long` / `entry_field_budget_exceeded` / `fras_tag_invalid` / `fras_relation_target_missing` …），
+  并按 F/R/A/S 归并计数；只读，不会触发 maintain 或任何写操作。
+- 宿主端点 `POST /aoci-panel/preflight`：同一套规则给面板用，返回 `ok / checked / counts / byField /
+  findings / context / nextActions / checkedAt`。
+- `AOCI` 会话面板新增**「批次校验」页签**：粘贴完整条目（每行一条）→ 选择基准仓库（可不选，只查限额）
+  → 预检；结果按 级别 / 路径 / 字段 / 规则 / 说明 表格展示，顶部按字段计数，底部给下一步。
+- 测试：`scripts/test-preflight.mjs` 11 个用例（限额口径、Tag、项数、R 悬空/歧义、身份形态）；
+  `test/bind/tools.test.mjs` 增加 4 个工具用例（合法通过、非法 Tag 与超预算、带仓库解析 R、重复路径与哈希形态）；
+  `scripts/test-host-routes.mjs` 增加端点注册、通过、带仓库失败与非法请求体 4 个用例；
+  客户端冒烟增加「渲染 → 粘贴 → 预检 → 计数/上下文/下一步」与页签 / 分支断言。
+- 文档：README 增加「批次校验（Preflight）」章节、功能表行、端点与架构 / 测试说明；描述与 locale 同步。
+
+### 边界
+
+- 预检**只读**：不写索引、不碰 Baseline、不调用 aoci 维护命令；它不能替代 `aoci_update_entry` 的服务端校验，
+  只是把「能本地算出来的确定性错误」提前报全。
+- Tag 字典与受管集合来自所选仓库当前磁盘内容；仓库刚被其他会话改动时，请先刷新再预检。
+
 ## 0.9.0 — 2026-11-08
 
 新增设置页的 **`AOCI 看板`**（`settings.section`）：把「所有工作区的索引健康度」做成一整页可视化看板。
