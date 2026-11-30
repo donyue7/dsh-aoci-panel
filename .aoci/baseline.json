@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-09-21T10:59:07Z",
-  "updated_at": "2026-11-30T04:42:00Z",
+  "updated_at": "2026-11-30T04:45:29Z",
   "files": {
     ".gitattributes": {
       "sha256": "21fa16a2122e2b0360b47502c577428b645437e08e9e87ffba661f84853cb476",
@@ -55,9 +55,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "30e854f5b4ba0e0d712d0638e8c963fab09fb167cc15cc9bbe58c056bdcc1b74",
-      "size": 34975,
-      "normalized_sha256": "30e854f5b4ba0e0d712d0638e8c963fab09fb167cc15cc9bbe58c056bdcc1b74"
+      "sha256": "a0fe0d66f568888ea52ffd75f91935dad6c634d3061331edc0cae83a14217386",
+      "size": 34962,
+      "normalized_sha256": "a0fe0d66f568888ea52ffd75f91935dad6c634d3061331edc0cae83a14217386"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -216,9 +216,9 @@
     },
     "market/index.json": {
       "role": "index",
-      "sha256": "f32cb91156876a501d87f4094e5b193dffba97646bd814bf76950d10ecfdaa71",
-      "size": 3389,
-      "normalized_sha256": "f32cb91156876a501d87f4094e5b193dffba97646bd814bf76950d10ecfdaa71"
+      "sha256": "a8fe10e2f3837e4e66baacb1e3764083d2e06b197247a8a463e4867e520230a6",
+      "size": 3613,
+      "normalized_sha256": "a8fe10e2f3837e4e66baacb1e3764083d2e06b197247a8a463e4867e520230a6"
     },
     "package.json": {
       "role": "index",
