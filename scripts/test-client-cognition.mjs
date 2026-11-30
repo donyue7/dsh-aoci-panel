@@ -746,13 +746,14 @@ let dashBody = text(dashTree)
 for (const expected of [
 	'工作区总览',
 	'2 / 3',
-	'还有 1 个未建索引',
+	'1 个未建索引',
 	'需处理 1 个',
 	'318',
 	'62.0K / 400K',
 	'无冲突',
-	'状态分布',
-	'条目分布',
+	'工作区健康',
+	'认知条目分布',
+	'覆盖率',
 	'dsh-aoci-panel',
 	'工作区明细',
 	'最后校验',
@@ -767,7 +768,7 @@ const dashRows = nodes(dashTree).filter(
 		node &&
 		node.props &&
 		typeof node.props.className === 'string' &&
-		node.props.className.indexOf('aoci-viz-tr') === 0 &&
+		node.props.className.indexOf('aoci-tr2') === 0 &&
 		node.props.className.indexOf('head') < 0,
 )
 assert.ok(dashRows.length >= 3, '明细表应有 3 行，实际 ' + dashRows.length)
@@ -777,7 +778,7 @@ dashRows[0].props.onClick()
 await new Promise((resolve) => setTimeout(resolve, 10))
 dashTree = renderDashboard()
 dashBody = text(dashTree)
-for (const expected of ['仓库细节', '带 S 约束', '目录分布前 6', '最近校验', '只读视图']) {
+for (const expected of ['仓库细节', '带 S 约束', '目录分布', '最近校验', '数据由宿主半聚合']) {
 	assert.ok(dashBody.includes(expected), '仓库细节应包含：' + expected)
 }
 assert.ok(!dashBody.includes('undefined'), '仓库细节不应出现 undefined')
@@ -790,7 +791,7 @@ dashBody = text(renderDashboard())
 assert.ok(dashBody.includes('没有匹配的工作区'), '无匹配时应显示空态')
 
 // 会话面板（conversation.view）也提供同一个看板：注册页签与渲染分支必须同时存在
-assert.ok(source.includes('["board", "看板"]'), 'AOCI 面板应提供「看板」页签')
+assert.ok(source.includes('["board", "◍", "总览"]'), 'AOCI 面板应提供「总览」导航项')
 assert.ok(source.includes('if (tab === "board")'), 'AOCI 面板应有看板渲染分支')
 assert.ok(source.includes('react.createElement(WorkspaceDashboard, {'), '面板看板应复用 WorkspaceDashboard 组件')
 
@@ -837,7 +838,7 @@ assert.ok(!pfBody.includes('undefined'), '预检结果不应出现 undefined')
 assert.ok(!pfBody.includes('[object Object]'), '预检结果不应出现 [object Object]')
 
 // 会话面板也必须提供「批次校验」页签与渲染分支
-assert.ok(source.includes('["preflight", "批次校验"]'), 'AOCI 面板应提供「批次校验」页签')
+assert.ok(source.includes('["preflight", "✓", "批次校验"]'), 'AOCI 面板应提供「批次校验」导航项')
 assert.ok(source.includes('if (tab === "preflight")'), 'AOCI 面板应有批次校验渲染分支')
 
 console.log('client cognition smoke: OK (panel tabs incl. board/preflight + degraded banner + about card + index assets + workspace dashboard + batch preflight rendered)')
