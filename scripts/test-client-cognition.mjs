@@ -21,9 +21,9 @@ import vm from 'node:vm'
 const here = dirname(fileURLToPath(import.meta.url))
 const source = readFileSync(join(here, '..', 'lib', 'client.js'), 'utf8')
 	// 测试钩子：把组件暴露出来（真实运行时导出面不变）
-	.replace('module.exports = {', 'module.exports = { __test: { CognitionView, AboutCard, IndexAssetsView, WorkspaceDashboard, BatchPreflightView },')
+	.replace('module.exports = {', 'module.exports = { __test: { AociPanel, CognitionView, AboutCard, IndexAssetsView, WorkspaceDashboard, BatchPreflightView },')
 assert.ok(
-	source.includes('__test: { CognitionView, AboutCard, IndexAssetsView, WorkspaceDashboard, BatchPreflightView }'),
+	source.includes('__test: { AociPanel, CognitionView, AboutCard, IndexAssetsView, WorkspaceDashboard, BatchPreflightView }'),
 	'client.js 导出结构已变化，请更新测试钩子',
 )
 
@@ -433,6 +433,43 @@ const PREFLIGHT_FIXTURE = {
 	checkedAt: '2026-11-30T04:30:00.000Z',
 }
 
+/** /aoci-panel/state 的响应样例：一个已建索引的仓库。 */
+const STATE_FIXTURE = {
+	bins: [{ path: 'C:\\aoci\\bin\\aoci-rc19.exe', name: 'aoci-rc19.exe' }],
+	binDir: 'C:\\aoci\\bin',
+	repos: [{ path: 'C:\\Users\\19289\\Desktop\\Gys', title: 'Gys', hasIndex: true }],
+	repo: 'C:\\Users\\19289\\Desktop\\Gys',
+	snapshot: {
+		hasIndex: true,
+		project: 'Gys',
+		formatVersion: 'cognition-volumes/v1',
+		status: { index_entries: 1, layout_mode: 'volumes-v1', baseline_exists: true, baseline_files: 3, baseline_updated: '2026-11-30T12:00:00+08:00', last_verify: '2026-11-30T12:10:00+08:00', reports_pending: 0, recent_ops: [] },
+		volumes: [{ id: 'code', present: true }, { id: 'meta', present: true }],
+		entries: [{ id: 'AGENTS.md', name: 'AGENTS.md', dir: '', tags: 'S69M', f: '仓库合同', r: '-', a: '-', s: '只读', domain: 'code' }],
+		dictionary: null,
+		cli: { bin: 'C:\\aoci\\bin\\aoci-rc19.exe', transport: 'subprocess', attempts: [] },
+		governance: null,
+		ledger: [],
+		check: null,
+	},
+}
+
+/** /aoci-panel/about 的响应样例。 */
+const ABOUT_FIXTURE = {
+	packageName: 'dsh-aoci-panel',
+	version: '0.11.1',
+	enabled: true,
+	latest: '0.11.1',
+	updateAvailable: false,
+	error: null,
+	profile: 'desktop',
+	restartRequired: true,
+	updateCommand: 'dsh plugin --profile desktop add dsh-aoci-panel@latest',
+	registryUrl: 'https://registry.npmjs.org',
+	homepage: 'https://github.com/donyue7/dsh-aoci-panel',
+	config: { binDir: 'C:\\aoci\\bin' },
+}
+
 let loaded = null
 const { react, state } = makeHarness()
 const sandbox = {
@@ -464,6 +501,12 @@ const sandbox = {
 		}
 		if (target.indexOf('/aoci-panel/preflight') >= 0) {
 			return { json: async () => PREFLIGHT_FIXTURE };
+		}
+		if (target.indexOf('/aoci-panel/state') >= 0) {
+			return { json: async () => STATE_FIXTURE };
+		}
+		if (target.indexOf('/aoci-panel/about') >= 0) {
+			return { json: async () => ABOUT_FIXTURE };
 		}
 		return { json: async () => FIXTURE };
 	},
@@ -841,5 +884,58 @@ assert.ok(!pfBody.includes('[object Object]'), '预检结果不应出现 [object
 assert.ok(source.includes('["preflight", "✓", "批次校验"]'), 'AOCI 面板应提供「批次校验」导航项')
 assert.ok(source.includes('if (tab === "preflight")'), 'AOCI 面板应有批次校验渲染分支')
 
-console.log('client cognition smoke: OK (panel tabs incl. board/preflight + degraded banner + about card + index assets + workspace dashboard + batch preflight rendered)')
+// ---------------------------------------------------------------------------
+// 会话面板根组件 AociPanel：真实入口，且必须渲染左侧导航与各页签内容。
+const AociPanel = mod.__test && mod.__test.AociPanel
+assert.ok(typeof AociPanel === 'function', 'AociPanel 应可用')
+
+state.values = []
+state.cursor = 0
+state.effects = []
+const renderPanel = () => {
+	state.cursor = 0
+	state.effects = []
+	const tree = AociPanel({ sessionId: 'sess-test' })
+	const effects = state.effects.slice()
+	for (const fn of effects) fn()
+	return tree
+}
+
+let panelTree = renderPanel()
+assert.ok(text(panelTree).includes('正在读取 AOCI 状态'), '面板首帧应显示载入中')
+await new Promise((resolve) => setTimeout(resolve, 10))
+
+panelTree = renderPanel()
+const panelBody = text(panelTree)
+for (const expected of ['AOCI 认知', '总览', '仓库详情', '索引文件', '批次校验', '认知', '绑定诊断', '初始化']) {
+	assert.ok(panelBody.includes(expected), '会话面板应包含：' + expected)
+}
+assert.ok(!panelBody.includes('undefined'), '会话面板不应出现 undefined')
+assert.ok(!panelBody.includes('[object Object]'), '会话面板不应出现 [object Object]')
+
+// 左侧导航必须由 NAV 渲染成按钮（0.11.0 曾丢失导航，靠该断言兜底）
+const navButtons = () => nodes(renderPanel()).filter((node) => node.type === 'button' && String(node.props && node.props.className || '').indexOf('aoci-nav-item') >= 0)
+assert.equal(navButtons().length, 7, '左侧导航应有 7 个页签')
+const navByText = (label) => navButtons().filter((node) => text(node).includes(label))[0]
+const clickNav = (label) => {
+	const target = navByText(label)
+	assert.ok(target, '应存在导航项：' + label)
+	target.props.onClick()
+}
+
+clickNav('批次校验')
+let tree2 = renderPanel()
+assert.ok(nodes(tree2).some((node) => node.type === BatchPreflightView), '切到批次校验后应渲染预检视图')
+assert.ok(text(tree2).includes('批次校验'), '批次校验导航应保持可见')
+
+clickNav('仓库详情')
+tree2 = renderPanel()
+const repoBody = text(tree2)
+assert.ok(repoBody.includes('项目情况'), '切到仓库详情后应渲染项目图表')
+assert.ok(repoBody.includes('索引概览'), '仓库详情应包含索引概览')
+
+// 兜底：导航项必须由 NAV 渲染出来，而不是只定义未使用
+assert.ok(source.includes('NAV.map('), 'AOCI 面板应将 NAV 渲染为导航按钮')
+
+console.log('client cognition smoke: OK (panel root/nav + board/preflight + degraded banner + about card + index assets + workspace dashboard + batch preflight rendered)')
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-aoci-panel",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "AOCI 认知面板：多工作区总览、工作区总览看板（设置页：跨工作区的覆盖 / 预算 / 绑定 / 状态分布与明细）、认知视图（概览 / 演进 / AI 行动 / 读懂 AOCI / 档案：条目演进曲线、治理账本行动统计、标签解码与术语）、单仓库索引与治理状态、绑定诊断、索引文件管控（aoci.txt / aoci.meta.txt / aoci.code.txt 的可视化编辑、结构校验、备份与恢复）、快捷动作与提示词，并为未接入的项目提供单仓库与批量引导式初始化；内置 AOCI 接入工具（aoci_bind_status / aoci_bind_repair / aoci_project_init / aoci_doctor / aoci_validate_batch，合并自 dsh-aoci-bind）：诊断/修复绑定、初始化仓库，并在提交前本地预检候选批次的 FRAS 限额、Tag 形态与 R 目标（面板「批次校验」页签 + aoci_validate_batch 工具）。",
   "type": "module",
   "author": "donyue7",
