@@ -47,7 +47,7 @@ zh.json[FL3T]: F:插件中文显示元数据：meta.title「AOCI 认知面板」
 aoci.svg[OV4T]: F:市场索引使用的插件图标副本（与 icon.svg 同字节），随 market/ 部署到 GitHub Pages，供发现页卡片展示 | R:code:icon.svg,code:market/index.json,code:scripts/market-index.mjs | A:由 scripts/market-index.mjs 从 icon.svg 复制；market/index.json 的 icon 字段指向 icons/aoci.svg | S:不要单独编辑，改 icon.svg 后重新生成；必须位于 market/ 内否则 Pages 部署缺图
 
 ===C:/Users/19289/Desktop/dsh-aoci-panel/market/===
-index.json[OV4S]: F:插件市场索引：dsh-aoci-panel 12 个已发布版本的名称/版本/描述/标签/图标/更新时间，供 DSH 市场搜索与安装；最新 0.11.1 | R:code:package.json,code:README.md,code:market/icons/aoci.svg | A:由 scripts/market-index.mjs 从 package.json 与 npm 发布版本生成，随每次发布运行 npm run market 刷新 | S:只由脚本生成不手改；版本发布后再刷新并同批提交。
+index.json[OV4S]: F:插件市场索引：dsh-aoci-panel 13 个已发布版本，含版本/日期/说明/标签/图标/下载量，由 DSH 市场读取用于发现与安装；最新 0.12.0 | R:code:package.json,code:README.md,code:market/icons/aoci.svg | A:由 scripts/market-index.mjs 从 package.json 与版本元数据生成；按 SemVer 倒序排列版本；图标指向 market/icons/aoci.svg；发布后运行 npm run market 刷新并随提交入库 | S:生成器只读 npm 与仓库元数据；版本列表须覆盖当前版本；刷新后随发布提交
 
 ===C:/Users/19289/Desktop/dsh-aoci-panel/lib/bind/===
 aoci.js[IZ6S]: F:AOCI CLI 子进程 seam：有界调用外部 aoci（runAoci）、解析 --version、探测索引是否存在、init 与可选 scan 建索引，缺失二进制与非零退出都作为结果返回 | R:code:lib/bind/tools.js,code:lib/bind/index.js | A:runAoci 用 spawn 运行并设超时，结果含 ok/exitCode/stdout/stderr；parseVersion 取首行版本号；probeVersion 失败返回 null；hasIndex 只 stat aoci.txt；ensureIndex 先查索引再 init（可选 scan）；tail 截断长输出 | S:缺失二进制、超时与非零退出是正常结果而非抛异常（doctor 必须能如实报告）；stdout 属于协议/输出流，诊断日志不得混入；init 只在目标仓库没有 aoci.txt 时执行，避免覆盖既有索引
