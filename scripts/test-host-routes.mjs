@@ -33,7 +33,7 @@ function makeRepo() {
 }
 
 /** 假 ctx：只提供插件装载与资产端点用到的服务。 */
-function makeRig() {
+function makeRig(options = {}) {
   const routes = new Map()
   const fsService = {
     async resolve(target) {
@@ -72,8 +72,8 @@ function makeRig() {
   }
   const services = {
     fs: fsService,
-    sessions: { get: () => undefined },
-    workspaceRegistry: { list: () => [] },
+    sessions: { get: () => options.sessionHeader },
+    workspaceRegistry: { list: () => options.workspaces || [] },
   }
   const ctx = {
     get: (name) => services[name],
@@ -162,6 +162,47 @@ test('GET dashboard：没有注册工作区时返回空看板，未知值用 nul
   } finally {
     rmSync(binDir, { recursive: true, force: true })
   }
+})
+
+test('GET state?session=1：只选会话所在工作区，不回退其他仓库', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'aoci-panel-session-'))
+  const { routes } = makeRig({
+    workspaces: [{ id: 'w1', title: '会话工作区', path: dir }],
+    sessionHeader: { header: { cwd: dir } },
+  })
+  const res = await call(routes.get('/aoci-panel/state'), { url: '/aoci-panel/state?session=1&sessionId=s1' })
+  const json = res.json
+  assert.equal(res.status, 200)
+  assert.equal(json.sessionOnly, true)
+  assert.equal(json.repo, dir)
+  assert.equal(json.snapshot.hasIndex, false)
+  assert.equal(json.repos.length, 1)
+})
+
+test('GET state?session=1：没有会话工作区时返回空，不换成别的仓库', async () => {
+  const other = makeRepo()
+  const { routes } = makeRig({ workspaces: [{ id: 'w2', title: '其他工作区', path: other }] })
+  const res = await call(routes.get('/aoci-panel/state'), { url: '/aoci-panel/state?session=1' })
+  const json = res.json
+  assert.equal(json.repo, '')
+  assert.equal(json.snapshot, null)
+  assert.equal(json.repos.length, 1)
+})
+
+test('GET state：非会话请求仍可回退到已建索引的工作区', async () => {
+  const empty = mkdtempSync(path.join(os.tmpdir(), 'aoci-panel-noidx-'))
+  const indexed = makeRepo()
+  const { routes } = makeRig({
+    workspaces: [
+      { id: 'a', title: '空仓库', path: empty },
+      { id: 'b', title: '已建索引', path: indexed },
+    ],
+  })
+  const res = await call(routes.get('/aoci-panel/state'), { url: '/aoci-panel/state' })
+  const json = res.json
+  assert.equal(json.sessionOnly, false)
+  assert.equal(json.repo, indexed)
+  assert.equal(json.snapshot.hasIndex, true)
 })
 
 test('GET assets：三资产可读且通过结构校验', async () => {

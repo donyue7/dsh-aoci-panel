@@ -454,6 +454,28 @@ const STATE_FIXTURE = {
 	},
 }
 
+/** 未初始化工作区的 /aoci-panel/state 响应。 */
+const NOINDEX_FIXTURE = {
+	bins: [],
+	binDir: '',
+	repos: [{ path: 'C:\\Users\\19289\\Desktop\\NewRepo', title: 'NewRepo', hasIndex: false }],
+	repo: 'C:\\Users\\19289\\Desktop\\NewRepo',
+	sessionOnly: true,
+	snapshot: {
+		hasIndex: false,
+		project: 'NewRepo',
+		formatVersion: null,
+		status: null,
+		volumes: [],
+		entries: [],
+		dictionary: null,
+		cli: { bin: '', transport: '', attempts: [], detail: '' },
+		governance: null,
+		ledger: [],
+		check: null,
+	},
+}
+
 /** /aoci-panel/about 的响应样例。 */
 const ABOUT_FIXTURE = {
 	packageName: 'dsh-aoci-panel',
@@ -470,6 +492,7 @@ const ABOUT_FIXTURE = {
 	config: { binDir: 'C:\\aoci\\bin' },
 }
 
+let stateFixture = STATE_FIXTURE
 let loaded = null
 const { react, state } = makeHarness()
 const sandbox = {
@@ -503,7 +526,7 @@ const sandbox = {
 			return { json: async () => PREFLIGHT_FIXTURE };
 		}
 		if (target.indexOf('/aoci-panel/state') >= 0) {
-			return { json: async () => STATE_FIXTURE };
+			return { json: async () => stateFixture };
 		}
 		if (target.indexOf('/aoci-panel/about') >= 0) {
 			return { json: async () => ABOUT_FIXTURE };
@@ -787,7 +810,7 @@ await new Promise((resolve) => setTimeout(resolve, 10))
 dashTree = renderDashboard()
 let dashBody = text(dashTree)
 for (const expected of [
-	'工作区总览',
+	'AOCI 全工作区管理',
 	'2 / 3',
 	'1 个未建索引',
 	'需处理 1 个',
@@ -833,10 +856,10 @@ dashSearch.props.onChange({ target: { value: '不存在的仓库名' } })
 dashBody = text(renderDashboard())
 assert.ok(dashBody.includes('没有匹配的工作区'), '无匹配时应显示空态')
 
-// 会话面板（conversation.view）也提供同一个看板：注册页签与渲染分支必须同时存在
-assert.ok(source.includes('["board", "◍", "总览"]'), 'AOCI 面板应提供「总览」导航项')
-assert.ok(source.includes('if (tab === "board")'), 'AOCI 面板应有看板渲染分支')
-assert.ok(source.includes('react.createElement(WorkspaceDashboard, {'), '面板看板应复用 WorkspaceDashboard 组件')
+// 多工作区管理只放在设置页：看板 + 批量初始化入口；会话页签不再提供「总览/切换仓库」
+assert.ok(source.includes('批量初始化'), '设置页看板应提供批量初始化入口')
+assert.ok(!source.includes('["board", "◍", "总览"]'), '会话面板不应再提供多工作区「总览」页签')
+assert.ok(!source.includes('切换 DSH 注册工作区'), '会话面板不应再提供仓库切换下拉')
 
 // ---------------------------------------------------------------------------
 // 批次校验（preflight）：粘贴条目 → 预检 → 计数/上下文/下一步，且不出现 undefined
@@ -882,7 +905,7 @@ assert.ok(!pfBody.includes('[object Object]'), '预检结果不应出现 [object
 
 // 会话面板也必须提供「批次校验」页签与渲染分支
 assert.ok(source.includes('["preflight", "✓", "批次校验"]'), 'AOCI 面板应提供「批次校验」导航项')
-assert.ok(source.includes('if (tab === "preflight")'), 'AOCI 面板应有批次校验渲染分支')
+assert.ok(source.includes('tab === "preflight"'), 'AOCI 面板应有批次校验渲染分支')
 
 // ---------------------------------------------------------------------------
 // 会话面板根组件 AociPanel：真实入口，且必须渲染左侧导航与各页签内容。
@@ -907,7 +930,7 @@ await new Promise((resolve) => setTimeout(resolve, 10))
 
 panelTree = renderPanel()
 const panelBody = text(panelTree)
-for (const expected of ['AOCI 认知', '总览', '仓库详情', '索引文件', '批次校验', '认知', '绑定诊断', '初始化']) {
+for (const expected of ['AOCI 认知', '本工作区', '索引文件', '批次校验', '认知', '绑定诊断']) {
 	assert.ok(panelBody.includes(expected), '会话面板应包含：' + expected)
 }
 assert.ok(!panelBody.includes('undefined'), '会话面板不应出现 undefined')
@@ -915,7 +938,8 @@ assert.ok(!panelBody.includes('[object Object]'), '会话面板不应出现 [obj
 
 // 左侧导航必须由 NAV 渲染成按钮（0.11.0 曾丢失导航，靠该断言兜底）
 const navButtons = () => nodes(renderPanel()).filter((node) => node.type === 'button' && String(node.props && node.props.className || '').indexOf('aoci-nav-item') >= 0)
-assert.equal(navButtons().length, 7, '左侧导航应有 7 个页签')
+assert.equal(navButtons().length, 5, '会话面板左侧导航应有 5 个页签')
+assert.ok(!text(renderPanel()).includes('初始化'), '已初始化工作区不应再显示初始化页签')
 const navByText = (label) => navButtons().filter((node) => text(node).includes(label))[0]
 const clickNav = (label) => {
 	const target = navByText(label)
@@ -928,14 +952,25 @@ let tree2 = renderPanel()
 assert.ok(nodes(tree2).some((node) => node.type === BatchPreflightView), '切到批次校验后应渲染预检视图')
 assert.ok(text(tree2).includes('批次校验'), '批次校验导航应保持可见')
 
-clickNav('仓库详情')
+clickNav('本工作区')
 tree2 = renderPanel()
 const repoBody = text(tree2)
-assert.ok(repoBody.includes('项目情况'), '切到仓库详情后应渲染项目图表')
-assert.ok(repoBody.includes('索引概览'), '仓库详情应包含索引概览')
+assert.ok(repoBody.includes('项目情况'), '切到本工作区后应渲染项目图表')
+assert.ok(repoBody.includes('索引概览'), '本工作区应包含索引概览')
+
+// 未建索引的工作区：会话面板只给初始化向导，不产生任何跨工作区导航
+stateFixture = NOINDEX_FIXTURE
+panelTree = renderPanel()
+await new Promise((resolve) => setTimeout(resolve, 10))
+panelTree = renderPanel()
+const noIndexBody = text(panelTree)
+assert.ok(noIndexBody.includes('为当前工作区初始化 AOCI'), '未初始化工作区应显示初始化入口')
+assert.ok(!noIndexBody.includes('索引文件') && !noIndexBody.includes('批次校验'), '未初始化工作区不应出现页签导航')
+assert.equal(navButtons().length, 0, '未初始化工作区不应有导航按钮')
+stateFixture = STATE_FIXTURE
 
 // 兜底：导航项必须由 NAV 渲染出来，而不是只定义未使用
 assert.ok(source.includes('NAV.map('), 'AOCI 面板应将 NAV 渲染为导航按钮')
 
-console.log('client cognition smoke: OK (panel root/nav + board/preflight + degraded banner + about card + index assets + workspace dashboard + batch preflight rendered)')
+console.log('client cognition smoke: OK (session-scoped panel + settings dashboard + preflight + degraded banner + about card + index assets + batch preflight rendered)')
 
