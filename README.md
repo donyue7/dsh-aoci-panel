@@ -1,21 +1,62 @@
+<div align="center">
+
+<img src="icon.svg" width="96" height="96" alt="AOCI" />
+
 # dsh-aoci-panel
 
-给 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）用的 AOCI 认知面板插件：在会话视图标签栏
-加一个 **`AOCI`** 标签，点开即可看到**当前会话所在工作区**的索引概览、治理状态、条目浏览、批次校验与
-MCP 绑定诊断；该工作区尚未构建 AOCI 时，面板只显示**引导式初始化**入口，不会切换成别的仓库。
-跨工作区的总览与批量管理集中在**「设置」里的独立一页 `AOCI 全工作区`**（`settings.section`）：
-覆盖 / 预算 / 绑定 / 状态分布 / 明细排序 / 批量初始化，点行看该仓库的细节。
+**Bring AOCI cognition into DeepSeek Harness: see the workspace index, governance status, cognition views and batch preflight right inside a session — and auto-align an unaligned project with one click.**
 
-v0.10.0 起，`AOCI` 面板新增**「批次校验」页签**：粘贴候选条目即可在提交前本地预检 FRAS 限额、
-Tag 形态、A / R 项数与 R 目标（悬空 / 同名歧义），同一套规则也以 MCP 工具 `aoci_validate_batch` 暴露给 Agent。
+**给 DeepSeek Harness 加上 AOCI 认知面板：在会话里看工作区索引、治理状态、认知视图与批次校验；项目未对齐时，一键让 AI 自动对齐。**
 
-v0.11.0 起面板改为**左侧导航 + 内容区**的布局，并用零依赖 SVG 图表呈现项目情况：全工作区页的工作区健康
-环形图、认知条目分布、覆盖率对比，以及仓库详情里的覆盖率环 / S 覆盖率环 / 预算条 / 目录分布 /
-条目增长 Sparkline，一屏就能判断「哪些仓库健康、哪些该动手」。
-v0.12.0 起会话面板只服务当前工作区（不再提供工作区切换），多工作区管理全部收进设置页的 `AOCI 全工作区`。
+[![npm version](https://img.shields.io/npm/v/dsh-aoci-panel)](https://www.npmjs.com/package/dsh-aoci-panel)
+[![npm downloads](https://img.shields.io/npm/dm/dsh-aoci-panel)](https://www.npmjs.com/package/dsh-aoci-panel)
+[![node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)
+[![dsh](https://img.shields.io/badge/dsh-%3E%3D0.2.0--rc.1-4c7dff)](package.json)
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![issues](https://img.shields.io/github/issues/donyue7/dsh-aoci-panel)](https://github.com/donyue7/dsh-aoci-panel/issues)
 
-插件通过 DSH 官方插件机制安装（`dsh plugin add`），也可以从插件市场的「发现」页一键安装；
-面板顶栏显示自身版本与可复制的更新命令。
+[English](#english) | [简体中文](#快速开始)
+
+</div>
+
+## Features 特色
+
+- 🧭 **Workspace-scoped panel** — the `AOCI` tab in the conversation view follows the current session's workspace: index overview, governance status, entry browser and binding diagnostics; no workspace switcher, and an unindexed workspace only shows the guided install wizard.  
+  🧭 **工作区面板** — 会话视图顶部的 `AOCI` 标签只服务当前会话所在工作区：索引概览、治理状态、条目浏览与绑定诊断；未建索引时只显示引导式初始化，不会切到别的仓库。
+- 🩺 **Governance at a glance** — alignment verdict, Code drift details, budget level (`used / limit`), Scope rules, Findings and CLI channel (`subprocess → shell → shell-full`) on one card; degrades to offline read-only when no AOCI CLI is usable.  
+  🩺 **治理状态** — 对齐结论、Code 漂移明细、预算水位（`used / limit`）、Scope 规则、Findings 与 CLI 通道（subprocess → shell → shell-full）一屏可见；CLI 不可用时自动降级为离线只读。
+- ✨ **One-click auto-align (new in 0.13.0)** — when a project is not aligned, the governance card shows an 「自动对齐（让 AI 执行）」 button: the host runs a read-only `aoci check` first, picks the right prompt (recovery / repair / maintain / authoring), and hands it to the current session or a new AI session for that repo via DSH's session service to run the AOCI workflow (`aoci_maintain` → `aoci_update_entry` → `verify` / `check` / Guide). Falls back to a copyable prompt when no session service is available.  
+  ✨ **一键自动对齐（v0.13.0 新增）** — 项目未对齐时，治理状态卡出现「自动对齐（让 AI 执行）」按钮：宿主先只读确认仍未对齐，选好提示词（recovery / repair / maintain / authoring），经 DSH 会话服务交给当前会话或为该项目新开的 AI 会话，按 AOCI 治理流程执行；没有会话服务时退回提示词 + 一键复制。
+- 🧠 **Cognition view** — 5 value cards + 5 subviews (overview, evolution, AI actions, read AOCI, archive) answering what AOCI knows about this repository and how it changed; all derived from existing repo artifacts, read-only.  
+  🧠 **认知视图** — 5 张价值卡 + 5 个子视图（概览 / 演进 / AI 行动 / 读懂 AOCI / 档案），回答「AOCI 对这个仓库做了什么、对开发者有什么用」，全部来自仓库既有产物，只读。
+- ✅ **Batch preflight** — paste candidate entries to pre-check FRAS dual limits (runes + token), tag shape, A / R item counts, dangling or ambiguous R targets and identity formats before submitting; the same rules are exposed to agents as the `aoci_validate_batch` tool.  
+  ✅ **批次校验（Preflight）** — 粘贴候选条目即可本地预检 FRAS 双上限（runes + token）、Tag 形态、A / R 项数、R 目标悬空 / 同名歧义与身份形态；同一套规则也以 `aoci_validate_batch` 工具暴露给 Agent。
+- 🗂️ **Index asset control** — edit `aoci.txt` / `aoci.meta.txt` / `aoci.code.txt` visually with structural validation on read, sha256 CAS on save and timestamped `.aoci/` backups, one-click restore; only these three managed assets are writable.  
+  🗂️ **索引文件管控** — 可视化编辑 `aoci.txt` / `aoci.meta.txt` / `aoci.code.txt`，读取即校验，保存走 sha256 CAS + `.aoci/` 时间戳备份，可一键从备份恢复；只允许这三个受管资产。
+- 📊 **All-workspaces management** — a dedicated page `AOCI 全工作区` in Settings: 6 KPIs, workspace health donut, entry distribution and coverage bars, searchable table and batch initialization; zero-dependency SVG charts, empty values shown as `—` rather than 0.  
+  📊 **全工作区管理** — 设置页独立一页 `AOCI 全工作区`：6 张 KPI、工作区健康环形图、条目分布与覆盖率条形图、可搜索明细表与批量初始化；零依赖 SVG 图表，空值显示 `—` 不写 0。
+- 🔌 **Binding diagnostics & agent tools** — inspect and repair a repo's MCP `serverName` / `mcp__<serverName>__` namespace (with backup before writing), plus 4 agent tools: `aoci_bind_status`, `aoci_bind_repair`, `aoci_project_init`, `aoci_doctor`.  
+  🔌 **绑定诊断与接入工具** — 查看 / 修复仓库绑定的 MCP `serverName` 与 `mcp__<serverName>__` 命名空间（写前备份），并提供 `aoci_bind_status` / `aoci_bind_repair` / `aoci_project_init` / `aoci_doctor` 四个 Agent 工具。
+- 🚀 **Guided setup** — detects environment and AOCI CLI, initializes and scans the index, patches the profile's `cordis.patch.yml` (timestamped backup, collision-safe line id and serverName); single-repo wizard and batch initialization.  
+  🚀 **引导式安装** — 探测环境与 aoci CLI，初始化并扫描索引、写入 / 修补 profile 的 `cordis.patch.yml`（时间戳备份，防行 id / serverName 冲突）；支持单仓库向导与批量初始化。
+- 🎨 **Native DSH integration** — host half is a plain Cordis plugin, browser half is a dependency-free React factory; `client.js` hot-reloads on save, `index.js` takes effect after a DSH restart; the toolbar shows the plugin version with a copyable update command.  
+  🎨 **DSH 原生集成** — 宿主半是普通 Cordis 插件，浏览器半是零依赖 React 工厂；`client.js` 保存即热更，`index.js` 修改后重启 DSH 生效；顶栏显示版本与可复制的更新命令。
+
+## English
+
+dsh-aoci-panel is a plugin for [DeepSeek Harness](https://github.com/deepseek-ai) (DSH). It adds an **`AOCI`** tab to the conversation view (scoped to the current session's workspace) and an **AOCI All Workspaces** page to Settings. Everything is derived from the repository's existing AOCI artifacts — `aoci.txt`, `aoci.meta.txt`, `aoci.code.txt`, `.aoci/` and the AOCI CLI (`status` / `check` / `verify` / `guide`) — and stays read-only unless you explicitly trigger a write action.
+
+**New in 0.13.0:** when a project's governance is not aligned, the governance card shows **Auto-align (let AI run it)**. The host confirms the state with a read-only `aoci check`, picks the right prompt for the status (recovery / repair / maintain / authoring), and posts it into the current session or a newly created session for that repo through DSH's session service, so the AI runs the AOCI governance workflow (`aoci_maintain` → `aoci_update_entry` → `verify` / `check` / Guide). If no session service is available, the panel offers a copyable prompt instead.
+
+### Install
+
+```powershell
+dsh plugin --profile desktop add dsh-aoci-panel
+```
+
+Restart DSH, then open the `AOCI` tab in any conversation. Requirements: Windows desktop DSH ≥ 0.2.0-rc.1, Node ≥ 20; the AOCI CLI is required for governance facts and write flows and the panel degrades to offline read-only without it.
+
+Chinese documentation continues below with the full feature reference, configuration, architecture and troubleshooting.
 
 ## 快速开始
 
@@ -93,18 +134,18 @@ rc 版本降序）、**数据时间**、**刷新**、**校验**（真实执行�
 
 「索引文件」标签把 AOCI 的三个受管资产当成可直接编辑的文档来管：
 
-- **读取**：`GET /aoci-panel/assets?repo=` 返回正文、行数、字节、EOL、sha256、修改时间、历史备份与结构校验结果；
+- **读取**：`GET /aoci-panel/assets?repo=` 返回正文、行数、字节、EOL、sha256、修改时间、历史备份与结构校验结果；  
   校验失败不会隐藏文件，只标出原因。
-- **保存**：`POST /aoci-panel/assets` 要求 `{ repo, name, content, expectedSha256 }`。宿主先做名称白名单与
+- **保存**：`POST /aoci-panel/assets` 要求 `{ repo, name, content, expectedSha256 }`。宿主先做名称白名单与  
   sha256 CAS（不一致返回 `ASSET_CHANGED`，提示重新载入），再把内容归一为 LF、补齐末尾换行、跑结构校验
   （`lib/assets.js`，口径与 `aoci verify` 同源），通过后才把旧内容备份到
   `.aoci/<文件名>.<YYYYMMDD-HHmmss>.bak` 并写盘；任何一步失败都不落盘。
-- **恢复**：`POST /aoci-panel/assets/restore` 只接受 `.aoci/` 下同名前缀的 `.bak`，恢复前同样做结构校验，
+- **恢复**：`POST /aoci-panel/assets/restore` 只接受 `.aoci/` 下同名前缀的 `.bak`，恢复前同样做结构校验，  
   并把当前内容另存一份备份。
-- **范围与边界**：只管 `aoci.txt`、`aoci.meta.txt`、`aoci.code.txt`；不改 `.aoci/baseline.json`、
+- **范围与边界**：只管 `aoci.txt`、`aoci.meta.txt`、`aoci.code.txt`；不改 `.aoci/baseline.json`、  
   `ledger.jsonl`、`verify_history`。保存成功后建议点顶栏「校验」（真实跑一次 `aoci verify`）让基线与内容
   重新对齐，或按 AOCI Guide 让 Agent 走 maintain 收尾——面板不会替你改治理状态。
-- **校验口径**：根清单首行 / `Format-Version` / 至少一个 `kind=code` 卷；元卷首行 / `#[Tag dictionary: code]`
+- **校验口径**：根清单首行 / `Format-Version` / 至少一个 `kind=code` 卷；元卷首行 / `#[Tag dictionary: code]`  
   / 必需字典行；代码卷复用 `parseVolume` 逐行切 `F / R / A / S`，空卷报错、可疑标签与重复 id 给警告、
   超过 200 KiB 直接拒绝。
 
@@ -115,13 +156,13 @@ rc 版本降序）、**数据时间**、**刷新**、**校验**（真实执行�
 预检把这些**能本地算出来的确定性错误**提前一次报全。
 
 - **输入**：每行一条完整条目 `<path>[<tag>]: F:… | R:… | A:… | S:…`（行首 `#` 当注释）。
-- **可选基准仓库**：选中后读该仓库的 `aoci.meta.txt`（标签字典）与 `aoci.code.txt`（受管对象集），
+- **可选基准仓库**：选中后读该仓库的 `aoci.meta.txt`（标签字典）与 `aoci.code.txt`（受管对象集），  
   从而校验 Tag 字母、`R` 的 `code:` 目标是否存在、以及 basename 重名歧义；不选则只校验限额与 Tag 语法。
-- **校验项**：F ≤ 160 runes；R ≤ 360 runes / 8 项；A ≤ 400 runes / 6 项；S 的 rune 与 token 双上限按 C 档
+- **校验项**：F ≤ 160 runes；R ≤ 360 runes / 8 项；A ≤ 400 runes / 6 项；S 的 rune 与 token 双上限按 C 档  
   （C1-4 40 tokens / C5-7 80 / C8 140 / C9 200）；R 的 token 上限（C1-4 50 / C5-7 90 / C8 140 / C9 180）；
   Tag 必须是 compact `A+B+C(数字)+[D]+E`；A 按 ASCII 逗号 / 分号 / 顿号切分；批内重复路径；
   `candidate_id` / `source_sha256` 必须是 64 位十六进制。
-- **输出**：`ok / checked / counts{errors,warnings} / byField / findings[] / context / nextActions / checkedAt`；
+- **输出**：`ok / checked / counts{errors,warnings} / byField / findings[] / context / nextActions / checkedAt`；  
   面板按 级别 / 路径 / 字段 / 规则 / 说明 列表展示，并在底部给出「修正后重新预检」「原样提交该批次」的下一步。
 - **只读**：不写索引、不碰 Baseline、不调用 `aoci_maintain` / `verify`；服务端 `aoci_update_entry` 仍是最终裁决。
 
@@ -157,14 +198,14 @@ rc 版本降序）、**数据时间**、**刷新**、**校验**（真实执行�
 
 看板使用**零依赖 SVG 图表**（`lib/client.js` 内的 Donut / Ring / Bars2 / Sparkline，不引第三方库）：
 
-- **我的索引总体健康吗**：6 张 KPI 卡 —— 工作区（已建 / 全部）、已对齐、认知条目、带 S 约束、索引预算、
+- **我的索引总体健康吗**：6 张 KPI 卡 —— 工作区（已建 / 全部）、已对齐、认知条目、带 S 约束、索引预算、  
   MCP 绑定；配一张「工作区健康」环形图（已对齐 / 需处理 / 未建索引）。
-- **哪些仓库拖后腿**：`认知条目分布` 条形图（Top 10）与 `覆盖率` 条形图（条目 / 受管源文件），以及
+- **哪些仓库拖后腿**：`认知条目分布` 条形图（Top 10）与 `覆盖率` 条形图（条目 / 受管源文件），以及  
   `需处理清单`（无治理事实 / Recovery / 待处理事务 / 漂移 / Findings，点击跳到该仓库）。
-- **具体某个仓库怎么样**：明细表按「本会话 → 需处理 → 已对齐 → 未建索引」排序，支持按名称 / 路径 / 项目
+- **具体某个仓库怎么样**：明细表按「本会话 → 需处理 → 已对齐 → 未建索引」排序，支持按名称 / 路径 / 项目  
   过滤；点行展开 `仓库细节`（覆盖率环、S 覆盖率环、索引预算条、目录分布 Top 8、条目增长 Sparkline、
   最近校验），数据来自 `GET /aoci-panel/cognition`。
-- **数据从哪来、新不新**：端点 `GET /aoci-panel/dashboard` 由宿主半聚合（逐工作区 `status --json` +
+- **数据从哪来、新不新**：端点 `GET /aoci-panel/dashboard` 由宿主半聚合（逐工作区 `status --json` +  
   `check --json`，走多工作区同一套缓存），顶栏显示 `数据 HH:MM:SS`，`刷新` 强制重算。
 
 **降级语义与总览一致**：没有治理快照时对齐 / 覆盖率 / 预算 / S 覆盖一律显示 `—`，绝不写成 `0` 或
@@ -230,8 +271,8 @@ init（+scan）+ DSH 接入，每个仓库独立行 id / serverName（防碰撞�
 
 - **Windows 桌面版 DSH `>= 0.2.0-rc.1`**（`package.json` 的 `engines.dsh` 会在安装时校验）
 - 已由 AOCI 建立认知索引的仓库（没有的话直接用面板里的安装向导）
-- aoci CLI：面板的功能分两档 ——
-  - **展示索引内容**：不需要 CLI（直接解析 `aoci.txt` 与各卷文件，离线可用）；
+- aoci CLI：面板的功能分两档 ——  
+- **展示索引内容**：不需要 CLI（直接解析 `aoci.txt` 与各卷文件，离线可用）；
   - **治理事实 / 校验 / 安装向导**：需要本机 aoci CLI（默认探测 `C:\aoci\bin`，可在面板里改，
     也可用配置项 `binDir` / `binPath` 覆盖）。
 
@@ -292,7 +333,7 @@ pwsh -File scripts/install.ps1 -Mode uninstall
 （`dsh` 的组合层会把它应用在本 bundle 之后）：
 
 ```yaml
-- id: dsh-aoci-panel
+- id: dsh-aoci-panel  
   name: dsh-aoci-panel
   config:
     binDir: 'D:\aoci\bin'
@@ -365,30 +406,30 @@ GitHub Actions 的 `Market Index` 工作流会在这些时机重新生成并发�
 ## 数据来源与缓存语义
 
 - **索引内容**：宿主半直接解析仓库里的 `aoci.txt` 根清单与各卷文件。**不依赖 CLI**，因此离线也能用。
-- **治理事实**：调用本机 aoci CLI 的 `status --json` 与 `check --json`；快捷动作按需执行
+- **治理事实**：调用本机 aoci CLI 的 `status --json` 与 `check --json`；快捷动作按需执行  
   `verify / check / status / doctor / index agent guide`（`--json`）。
-- **会话隔离**：会话面板用 `GET /aoci-panel/state?session=1&sessionId=…`，宿主只解析该会话所在工作区
+- **会话隔离**：会话面板用 `GET /aoci-panel/state?session=1&sessionId=…`，宿主只解析该会话所在工作区  
   （响应带 `sessionOnly: true`）；没有会话工作区时返回空快照，**绝不回退到别的仓库**。
-- **多工作区总览**：`GET /aoci-panel/workspaces` 逐工作区做轻量取数（manifest + `status --json`），
+- **多工作区总览**：`GET /aoci-panel/workspaces` 逐工作区做轻量取数（manifest + `status --json`），  
   点行展开时才走单仓库深快照；CLI 不可用时自动降级为**离线只读**（`.aoci/` 基线更新时间 + ledger 尾部的
   最近 verify / check 结论），面板标注离线事实来源。
-- **工作区看板**：`GET /aoci-panel/dashboard` 复用同一套多工作区取数（含同一份内存缓存），再由
+- **工作区看板**：`GET /aoci-panel/dashboard` 复用同一套多工作区取数（含同一份内存缓存），再由  
   `lib/viz.js` 把每个工作区压成一行并算 KPI / 状态分布 / Top 10 / 需处理清单；纯只读，没有新增写路径。
-- **绑定诊断**：`GET /aoci-panel/binding` 行级扫描 home + 各 profile 补丁的 `dsh-mcp-client` 行；
+- **绑定诊断**：`GET /aoci-panel/binding` 行级扫描 home + 各 profile 补丁的 `dsh-mcp-client` 行；  
   `POST /aoci-panel/fix-binding` 归一 command / `--repo`（写前时间戳备份，保留行 id 与 serverName）。
-- **安装向导**：`GET /aoci-panel/install` 做只读预检；`POST /aoci-panel/install` 执行安装
+- **安装向导**：`GET /aoci-panel/install` 做只读预检；`POST /aoci-panel/install` 执行安装  
   （body 带 `repos: [...]` 即批量模式；`aoci init` / `aoci scan` 走与治理事实相同的 CLI 通道；
   DSH 补丁行由宿主半经 `fs` 服务写入，home 与 profile 补丁目标都支持）。
-- **接入工具**：`aoci_bind_status` / `aoci_bind_repair` / `aoci_project_init` / `aoci_doctor`
+- **接入工具**：`aoci_bind_status` / `aoci_bind_repair` / `aoci_project_init` / `aoci_doctor`  
   走 `lib/bind/`，每次调用都重新读补丁文件与 workspace registry（无缓存，手工改完补丁立即反映）；
   写入统一经过 `lib/bind/patchfiles.js`（时间戳备份 + 原子替换 + 写前写后 YAML 校验）。
-- **CLI 通道**：按最小权限优先逐级回退 —— `subprocess` 直接 argv → `shell` 默认策略 → `shell` 显式放行。
+- **CLI 通道**：按最小权限优先逐级回退 —— `subprocess` 直接 argv → `shell` 默认策略 → `shell` 显式放行。  
   命中的通道会被记住并显示在面板底部（`通道=…`），不会静默降级。
-- **缓存**：宿主按仓库在内存里缓存快照（单仓库深快照与工作区轻量状态分开缓存）。
+- **缓存**：宿主按仓库在内存里缓存快照（单仓库深快照与工作区轻量状态分开缓存）。  
   **切换标签、重开面板、重新挂载都不会重新取数**；只有「刷新」「校验」与快捷动作 verify/check
   才触发重算（安装成功也会令该仓库缓存失效）。顶部 `数据 HH:MM:SS` 标明这份快照的时间。
   默认缓存活在本进程内、DSH 重启后首次打开会重新计算；把 `cacheTtlMs` 设为正数可让它按时间自动过期。
-- **体验**：搜索 / 排序、区块折叠、最近操作时间线、错误码人话解释、数据时间与 aoci 版本标注；
+- **体验**：搜索 / 排序、区块折叠、最近操作时间线、错误码人话解释、数据时间与 aoci 版本标注；  
   全部配色走 `--dsw-alias-*` 主题令牌，深色主题自动适配；窄屏下工具条与网格自动换行。
 
 ## 架构
@@ -428,10 +469,10 @@ dsh-aoci-panel
                          #         批量初始化、版本/更新与引导卡片；并注册 settings.section 的 AOCI 全工作区
 ```
 
-- 宿主半是普通 Cordis 插件（`export { name, inject, apply }`），依赖 `webServer`；它只提供 JSON 端点，
+- 宿主半是普通 Cordis 插件（`export { name, inject, apply }`），依赖 `webServer`；它只提供 JSON 端点，  
   浏览器半用同源 `fetch` 取数。
 - `apply(ctx, config)` 先做配置校验，再注册路由；路由注册异常不会阻断 profile 启动。
-- 浏览器半注册进 `conversation.view`（`id: aoci`, `order: 30`），所以它与「对话 / 轨迹 / 上下文」同级并列，
+- 浏览器半注册进 `conversation.view`（`id: aoci`, `order: 30`），所以它与「对话 / 轨迹 / 上下文」同级并列，  
   不替换任何既有 UI。
 - 装载失败被 `apply` 内的 try/catch 包住：一个可选只读面板不会阻断 profile 启动。
 
@@ -492,23 +533,23 @@ CI（`.github/workflows/ci.yml`）在 Windows 与 Ubuntu 上都会跑。
 ## 已知限制
 
 - **Windows 桌面版专属**：路径探测、安装脚本与文档都按 Windows 桌面版设计；未验证 macOS / Linux。
-- **写路径只有三类**：安装向导（aoci init/scan 产物与可选 DSH 补丁行）、修复绑定（补丁行归一）、
+- **写路径只有三类**：安装向导（aoci init/scan 产物与可选 DSH 补丁行）、修复绑定（补丁行归一）、  
   索引文件保存/恢复（三个受管索引 + `.aoci/` 时间戳备份，见「索引文件管控」）。除此之外面板只读：
   不写业务文件、不改 `.aoci/baseline.json`；「校验 / 快捷动作 verify」会让 aoci 自己追加
   `.aoci/verify_history` 审计记录（该目录已被 `.aoci/.gitignore` 忽略）。
-- DSH 补丁行追加/归一后需**重启 DSH** 才生效（组合在启动时装配）；面板各处会提醒。**面板绝不自行重启 DSH。**
+- DSH 补丁行追加/归一后需**重启 DSH** 才生效（组合在启动时装配）；面板各处会提醒。**面板绝不自行重启 DSH。**  
   设置页的 `AOCI 全工作区` 由宿主半注册（`settings.section`），装新版本后同样要重启才会出现在设置里；
   会话内的 `AOCI` 标签属于浏览器半，保存即热更。
-- 「修复绑定」只归一同一补丁文件里 `--repo` 指向该仓库的行的 command / `--repo`；
+- 「修复绑定」只归一同一补丁文件里 `--repo` 指向该仓库的行的 command / `--repo`；  
   serverName 冲突的**改名**不自动做（会改变会话里的工具命名空间），需人工裁决。
-- 多工作区总览按工作区逐个调 CLI（轻量 `status --json`），工作区很多时首屏会慢一些；
+- 多工作区总览按工作区逐个调 CLI（轻量 `status --json`），工作区很多时首屏会慢一些；  
   面板端有防抖（切换仓库不重复取数）与失败重试（「刷新」按钮），CLI 不可用时自动降级离线只读。
 - 面板是宿主进程内的会话期缓存；重启后首屏需要重新取数（可用 `cacheTtlMs` 让它按时间过期）。
 - **桌面版宿主半没有模块热重载**：`lib/index.js` 的改动必须重启 DSH（原因见「开发」一节）。
-- 本地链接安装（`dsh plugin add <目录>`）是开发便利：`pnpm install`、插件市场装卸等操作可能把它换回
+- 本地链接安装（`dsh plugin add <目录>`）是开发便利：`pnpm install`、插件市场装卸等操作可能把它换回  
   真实目录，重跑一次 `dsh plugin add <目录>` 即可。正式使用请安装 registry 版本。
 - 更新检查依赖 npm registry 可达；企业镜像或离线环境可用 `registryUrl` / `updateCheck` 调整。
-- **接入工具依赖宿主 `tools` 服务**：Web 宿主默认具备；没有该服务时四条工具不注册，面板其余部分照常工作。
+- **接入工具依赖宿主 `tools` 服务**：Web 宿主默认具备；没有该服务时四条工具不注册，面板其余部分照常工作。  
   工具修复 / 新增的 MCP 绑定行仍需重启 DSH 才在会话工具表出现。
 
 ## 故障排查
