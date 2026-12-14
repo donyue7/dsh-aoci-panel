@@ -2,6 +2,21 @@
 
 本文件记录用户可见的变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## 0.13.0 — 2026-12-14
+
+**自动对齐：项目未对齐时，点一下就让 AI 会话按 AOCI 治理流程去对齐**：
+
+- 面板「治理状态」卡在 `governance_aligned !== true` 时多出 **「自动对齐（让 AI 执行）」** 按钮：宿主先只读跑
+  `aoci check --json` 确认仍未对齐，再按治理事实选好提示词（recovery / repair / maintain / authoring），
+  通过 DSH 宿主会话服务把提示词发进当前会话，或为该项目新建一个会话执行；页面只负责发起，
+  真正的改写仍由 Agent 走 `aoci_maintain` / `verify` / `check` / Guide，完成后点「刷新」看结果。
+- 新端点 `POST /aoci-panel/align`（body：`repo`、`bin`、`sessionId?`、`serverName?`）：已对齐直接返回
+  `aligned:true`、不发会话；成功发起返回 `started:true`、`sessionId`、`created`、`kind`、`prompt` 与 `ack`；
+  宿主没有会话服务（或发起失败）时退回 `needsManual:true` 并回传提示词，面板提供只读输入框 + 「复制提示词」。
+- 宿主半不直接改索引：对齐永远由 Agent 按 AOCI 合同执行；全部改动只在内存与提示词层面，符合原有备份/只读边界。
+- 测试：`scripts/test-host-routes.mjs` 新增 7 个用例（端点注册、已对齐不发起、沿用当前会话、按仓库新建会话、
+  无会话服务退回提示词、CLI 无 JSON 报错、GET 拒绝）；`npm test` 134 项 130 pass / 4 skip / 0 fail。
+
 ## 0.12.0 — 2026-12-08
 
 **会话面板只看当前工作区，跨工作区管理集中到设置页**：

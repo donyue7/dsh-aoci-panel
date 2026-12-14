@@ -11,7 +11,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, statSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, statSync, rmSync, utimesSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import os from 'node:os'
 import path from 'node:path'
@@ -74,6 +74,7 @@ function makeRig(options = {}) {
     fs: fsService,
     sessions: { get: () => options.sessionHeader },
     workspaceRegistry: { list: () => options.workspaces || [] },
+    ...(options.services || {}),
   }
   const ctx = {
     get: (name) => services[name],
@@ -89,8 +90,26 @@ function makeRig(options = {}) {
       },
     },
   }
-  apply(ctx, { binDir: 'C:\\aoci\\bin', updateCheck: false })
+  apply(ctx, { binDir: 'C:\\aoci\\bin', updateCheck: false, ...(options.config || {}) })
   return { routes }
+}
+
+/** 假 subprocess：每次 spawn 记录请求并回放固定 stdout（用于 runCli 走 subprocess 通道）。 */
+function makeSubprocess(reply, requests = []) {
+  return {
+    spawn(request) {
+      requests.push(request)
+      const text = typeof reply === 'function' ? reply(request) : JSON.stringify(reply)
+      return {
+        done: Promise.resolve({ exitCode: 0 }),
+        collected: {
+          stdout: { readFrom: () => ({ text }) },
+          stderr: { readFrom: () => ({ text: '' }) },
+        },
+        terminate() {},
+      }
+    },
+  }
 }
 
 function parseJson(text) {
@@ -438,4 +457,310 @@ test('POST preflight：非法请求体给出可读错误', async () => {
   assert.match(empty.json.error, /entries 为空/)
   const missing = await call(routes.get('/aoci-panel/preflight'), { method: 'POST', body: {} })
   assert.match(missing.json.error, /entries/)
+})
+
+/* ------------------------------------------------------------------------- *
+ * 新旧 DSH home：bind.legacyHome 决定旧 home 是否参与探测，面板按“最近写入”
+ * 分级解释并存（活跃=warn，静默=info），不再无条件告警。
+ * ------------------------------------------------------------------------- */
+
+/** 造一个假用户目录：`.dsh-harness-next` 必有，`.dsh` 按 legacy 参数出现。 */
+function makeUserHomes({ legacy = 'idle', ageDays = 9 } = {}) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'aoci-panel-homes-'))
+  const profile = path.join(root, 'user')
+  const next = path.join(profile, '.dsh-harness-next')
+  mkdirSync(path.join(next, 'profiles', 'desktop'), { recursive: true })
+  writeFileSync(path.join(next, 'cordis.patch.yml'), '- id: a\n  name: b\n')
+  let legacyPath = ''
+  if (legacy !== 'absent') {
+    legacyPath = path.join(profile, '.dsh')
+    const room = path.join(legacyPath, 'collab-room')
+    mkdirSync(room, { recursive: true })
+    writeFileSync(path.join(legacyPath, 'cordis.patch.yml'), '- id: c\n  name: d\n')
+    const stamp = path.join(room, 'state.json')
+    writeFileSync(stamp, '{}')
+    if (legacy === 'idle') {
+      const old = new Date(Date.now() - ageDays * 86400000)
+      utimesSync(stamp, old, old)
+      utimesSync(room, old, old)
+      utimesSync(path.join(legacyPath, 'cordis.patch.yml'), old, old)
+      utimesSync(legacyPath, old, old)
+    }
+  }
+  return { root, profile, next, legacy: legacyPath }
+}
+
+/** 临时改 USERPROFILE / 清掉 DSH_HOME，跑完恢复。 */
+async function withProfile(profile, fn) {
+  const env = process.env
+  const saved = { USERPROFILE: env.USERPROFILE, DSH_HOME: env.DSH_HOME }
+  env.USERPROFILE = profile
+  delete env.DSH_HOME
+  try {
+    return await fn()
+  } finally {
+    if (saved.USERPROFILE === undefined) delete env.USERPROFILE
+    else env.USERPROFILE = saved.USERPROFILE
+    if (saved.DSH_HOME === undefined) delete env.DSH_HOME
+    else env.DSH_HOME = saved.DSH_HOME
+  }
+}
+
+async function planWithHomes(homes, config) {
+  const binDir = mkdtempSync(path.join(os.tmpdir(), 'aoci-panel-bins-'))
+  const { routes } = makeRig({ config: { binDir, ...(config || {}) } })
+  try {
+    return await withProfile(homes.profile, () =>
+      call(routes.get('/aoci-panel/install'), { url: '/aoci-panel/install?repo=' + encodeURIComponent(homes.root) }))
+  } finally {
+    rmSync(binDir, { recursive: true, force: true })
+  }
+}
+
+test('legacyHome=auto：旧 home 静默多日时标记为历史残留（active=false）', async () => {
+  const homes = makeUserHomes({ legacy: 'idle', ageDays: 9 })
+  try {
+    const res = await planWithHomes(homes)
+    const dsh = res.json.dsh
+    assert.equal(dsh.legacyHome, 'auto')
+    assert.equal(dsh.homes.length, 2)
+    assert.equal(dsh.homeFacts.length, 1)
+    assert.equal(dsh.homeFacts[0].path, homes.legacy)
+    assert.equal(dsh.homeFacts[0].active, false)
+    assert.ok(dsh.homeFacts[0].idleDays >= 8)
+    assert.equal(dsh.homeFacts[0].patchExists, true)
+  } finally {
+    rmSync(homes.root, { recursive: true, force: true })
+  }
+})
+
+test('legacyHome=auto：旧 home 近 3 天有写入时标记为活跃（面板应按 warn 提示）', async () => {
+  const homes = makeUserHomes({ legacy: 'active' })
+  try {
+    const res = await planWithHomes(homes)
+    const dsh = res.json.dsh
+    assert.equal(dsh.homeFacts.length, 1)
+    assert.equal(dsh.homeFacts[0].active, true)
+    assert.ok(dsh.homeFacts[0].idleDays <= 0)
+    assert.ok(dsh.legacyActiveDays >= 1)
+  } finally {
+    rmSync(homes.root, { recursive: true, force: true })
+  }
+})
+
+test('legacyHome=off：完全不探测旧 home', async () => {
+  const homes = makeUserHomes({ legacy: 'active' })
+  try {
+    const res = await planWithHomes(homes, { bind: { legacyHome: 'off' } })
+    const dsh = res.json.dsh
+    assert.equal(dsh.legacyHome, 'off')
+    assert.equal(dsh.homes.length, 1)
+    assert.equal(dsh.homes[0], homes.next)
+    assert.deepEqual(dsh.homeFacts, [])
+  } finally {
+    rmSync(homes.root, { recursive: true, force: true })
+  }
+})
+
+test('legacyHome=on：旧 home 目录已不存在也按配置列出，且事实为“无写入”', async () => {
+  const homes = makeUserHomes({ legacy: 'absent' })
+  try {
+    const res = await planWithHomes(homes, { bind: { legacyHome: 'on' } })
+    const dsh = res.json.dsh
+    assert.equal(dsh.legacyHome, 'on')
+    assert.equal(dsh.homes.length, 2)
+    assert.equal(dsh.homeFacts[0].lastWriteMs, 0)
+    assert.equal(dsh.homeFacts[0].active, false)
+    assert.equal(dsh.homeFacts[0].patchExists, false)
+  } finally {
+    rmSync(homes.root, { recursive: true, force: true })
+  }
+})
+
+test('legacyHome=auto：旧 home 目录不存在时不列出（不制造假告警）', async () => {
+  const homes = makeUserHomes({ legacy: 'absent' })
+  try {
+    const res = await planWithHomes(homes)
+    const dsh = res.json.dsh
+    assert.equal(dsh.homes.length, 1)
+    assert.equal(dsh.homes[0], homes.next)
+  } finally {
+    rmSync(homes.root, { recursive: true, force: true })
+  }
+})
+
+test('apply 注册自动对齐端点', () => {
+  const { routes } = makeRig()
+  assert.equal(typeof routes.get('/aoci-panel/align'), 'function')
+})
+
+test('POST align：项目已对齐时直接返回对齐结果，不发起任何 AI 会话', async () => {
+  const repo = makeRepo()
+  let touched = false
+  const controller = {
+    async createSession() {
+      touched = true
+      return { agent: { id: 'should-not-create' } }
+    },
+    async prompt() {
+      touched = true
+      return { accepted: true }
+    },
+  }
+  const { routes } = makeRig({
+    services: {
+      subprocess: makeSubprocess({ governance_aligned: true, governance: { governance_aligned: true } }),
+      sessionController: controller,
+    },
+  })
+  try {
+    const res = await call(routes.get('/aoci-panel/align'), { method: 'POST', body: { repo, bin: 'aoci.exe' } })
+    assert.equal(res.status, 200)
+    const out = res.json
+    assert.equal(out.ok, true)
+    assert.equal(out.aligned, true)
+    assert.equal(out.started, false)
+    assert.equal(touched, false)
+  } finally {
+    rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+test('POST align：未对齐且当前会话存在时只向当前会话发提示词，不新建会话', async () => {
+  const repo = makeRepo()
+  let created = 0
+  const prompts = []
+  const controller = {
+    async createSession() {
+      created += 1
+      return { agent: { id: 'new-session' } }
+    },
+    async prompt(request) {
+      prompts.push(request)
+      return { accepted: true }
+    },
+  }
+  const { routes } = makeRig({
+    services: {
+      subprocess: makeSubprocess({
+        governance_aligned: false,
+        governance: { governance_aligned: false, pending_transactions: 0, recovery_pending: false },
+      }),
+      sessionController: controller,
+      sessions: { get: () => ({ header: { cwd: repo } }) },
+    },
+  })
+  try {
+    const res = await call(routes.get('/aoci-panel/align'), {
+      method: 'POST',
+      body: { repo, bin: 'aoci.exe', sessionId: 'sess-1' },
+    })
+    assert.equal(res.status, 200)
+    const out = res.json
+    assert.equal(out.started, true)
+    assert.equal(out.created, false)
+    assert.equal(out.sessionId, 'sess-1')
+    assert.equal(created, 0)
+    assert.equal(prompts.length, 1)
+    assert.equal(prompts[0].sessionId, 'sess-1')
+    assert.match(prompts[0].requestId, /^aoci-align-/)
+    assert.equal(prompts[0].content[0].type, 'text')
+    assert.ok(prompts[0].content[0].text.length > 20)
+  } finally {
+    rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+test('POST align：没有当前会话时在仓库目录新建会话并发送提示词', async () => {
+  const repo = makeRepo()
+  const createdWith = []
+  const prompts = []
+  const controller = {
+    async createSession(request) {
+      createdWith.push(request)
+      return { agent: { id: 'new-session-2' } }
+    },
+    async prompt(request) {
+      prompts.push(request)
+      return { accepted: true }
+    },
+  }
+  const { routes } = makeRig({
+    services: {
+      subprocess: makeSubprocess({ governance_aligned: false }),
+      sessionController: controller,
+      sessions: { get: () => undefined },
+    },
+  })
+  try {
+    const res = await call(routes.get('/aoci-panel/align'), { method: 'POST', body: { repo, bin: 'aoci.exe' } })
+    assert.equal(res.status, 200)
+    const out = res.json
+    assert.equal(out.started, true)
+    assert.equal(out.created, true)
+    assert.equal(out.sessionId, 'new-session-2')
+    assert.equal(createdWith.length, 1)
+    assert.equal(createdWith[0].cwd, repo.replace(/\\/g, '/'))
+    assert.equal(prompts.length, 1)
+    assert.equal(prompts[0].sessionId, 'new-session-2')
+  } finally {
+    rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+test('POST align：宿主没有会话服务时退回可复制的提示词（needsManual）', async () => {
+  const repo = makeRepo()
+  const { routes } = makeRig({
+    services: { subprocess: makeSubprocess({ governance_aligned: false }) },
+  })
+  try {
+    const res = await call(routes.get('/aoci-panel/align'), { method: 'POST', body: { repo, bin: 'aoci.exe' } })
+    assert.equal(res.status, 200)
+    const out = res.json
+    assert.equal(out.ok, false)
+    assert.equal(out.started, false)
+    assert.equal(out.needsManual, true)
+    assert.ok(typeof out.prompt === 'string' && out.prompt.length > 20)
+    assert.ok(typeof out.reason === 'string' && out.reason.length > 0)
+  } finally {
+    rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+test('POST align：CLI 未返回 JSON 时给出错误，不发起 AI 会话', async () => {
+  const repo = makeRepo()
+  let called = 0
+  const controller = {
+    async createSession() {
+      called += 1
+      return {}
+    },
+    async prompt() {
+      called += 1
+      return {}
+    },
+  }
+  const { routes } = makeRig({
+    services: {
+      subprocess: makeSubprocess('not-json'),
+      sessionController: controller,
+    },
+  })
+  try {
+    const res = await call(routes.get('/aoci-panel/align'), { method: 'POST', body: { repo, bin: 'aoci.exe' } })
+    assert.equal(res.status, 200)
+    const out = res.json
+    assert.equal(out.ok, false)
+    assert.equal(out.started, false)
+    assert.ok(out.error)
+    assert.equal(called, 0)
+  } finally {
+    rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+test('GET align：只接受 POST', async () => {
+  const { routes } = makeRig()
+  const res = await call(routes.get('/aoci-panel/align'), { method: 'GET' })
+  assert.equal(res.status, 405)
 })

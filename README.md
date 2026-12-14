@@ -45,6 +45,7 @@ dsh plugin --profile desktop remove dsh-aoci-panel
 | 索引文件 | `aoci.txt` / `aoci.meta.txt` / `aoci.code.txt` 的可视化编辑：读取即做结构校验（首行、Format-Version、code 卷 / 字典、条目解析与重复 id、单文件 200 KiB 上限），保存前用 sha256 做 CAS（文件被别处改过就拒绝）+ 自动备份到 `.aoci/<文件名>.<时间戳>.bak`，可一键从备份恢复；只允许这三个受管资产，其余 AOCI 资产仍由 CLI / MCP 维护 |
 | 接入工具 | 合并自 `dsh-aoci-bind` 的 4 个 Agent 工具：`aoci_bind_status` / `aoci_bind_repair` / `aoci_project_init` / `aoci_doctor` —— 让 Agent 自己发现未绑定工作区、诊断与修复 MCP 绑定、初始化并体检（见「AOCI 接入工具」） |
 | 批次校验 | 提交候选批次前的本地预检（Preflight）：粘贴 `aoci_maintain` 给的完整条目，一次看清 FRAS 双上限（runes + token，按 C 档换算）、Tag 形态、A / R 项数、R 目标是否悬空或 basename 歧义、candidate_id / source_sha256 形态；可选基准仓库以使用真实字典与受管文件集。只读，不写索引（同一套规则也以 MCP 工具 `aoci_validate_batch` 暴露给 Agent） |
+| 自动对齐 | 项目未对齐时，治理状态卡出现 **「自动对齐（让 AI 执行）」** 按钮：宿主只读确认仍未对齐 → 选好对齐提示词（recovery / repair / maintain / authoring）→ 交给当前会话或为该项目新开会话里的 AI 按 AOCI 治理流程执行（`aoci_maintain` / `verify` / `check` / Guide）；完成后点「刷新」查看结果。宿主没有会话服务时退回只读提示词 + 一键复制 |
 | 初始化 | 当前工作区未建索引时自动出现的安装向导（单仓库）；**批量初始化**在设置页 `AOCI 全工作区` |
 | 认知 | 回答「AOCI 对这个仓库做了什么、对开发者有什么用」：5 张价值卡（记忆覆盖 / 约束缺口 / 索引预算 / 治理状态 / 最近认知更新）+ 5 个子视图（变更账本 / 开发须知 / 认知地图 / 健康时间线 / 资产清单），全部来自仓库内既有产物，只读 |
 | 引导 | 顶部「引导」按钮：AOCI 概念、生命周期、面板区块说明、常用 CLI 命令速查 |
@@ -123,6 +124,24 @@ rc 版本降序）、**数据时间**、**刷新**、**校验**（真实执行�
 - **输出**：`ok / checked / counts{errors,warnings} / byField / findings[] / context / nextActions / checkedAt`；
   面板按 级别 / 路径 / 字段 / 规则 / 说明 列表展示，并在底部给出「修正后重新预检」「原样提交该批次」的下一步。
 - **只读**：不写索引、不碰 Baseline、不调用 `aoci_maintain` / `verify`；服务端 `aoci_update_entry` 仍是最终裁决。
+
+## 自动对齐（未对齐时让 AI 执行）
+
+治理状态卡在项目 **未对齐** 时提供 **「自动对齐（让 AI 执行）」** 按钮，流程：
+
+1. 宿主 `POST /aoci-panel/align` 先只读执行 `aoci check --json --repo <仓库>`；若已对齐直接返回，不发起任何会话。
+2. 未对齐时按治理事实选择提示词类型（`recovery` / `repair` / `maintain` / `authoring`），并在补丁里找到该仓库
+   AOCI 的 `serverName` 作为工具前缀（`mcp__<serverName>__`）。
+3. 通过 DSH 宿主会话服务 `sessionController.prompt` 把提示词发进**当前会话**（`sessionId` 有效时），
+   否则 `createSession({ cwd: 仓库 })` 新建会话再发送；返回 `started / created / sessionId / kind / prompt / ack`。
+4. 对齐本身由 Agent 按 AOCI 治理合同完成（`aoci_maintain` → 逐批 `aoci_update_entry` → `verify` / `check` / Guide）；
+   宿主与面板**不直接改索引或 Baseline**。完成后点右上角「刷新」看对齐结果。
+5. 宿主没有会话服务（如脱离会话的纯 HTTP 环境）或发起失败时，返回 `needsManual: true` 与提示词，
+   面板给出只读输入框 + 「复制提示词」，可粘贴到任意会话里让 AI 执行。
+
+- 端点：`POST /aoci-panel/align`，body `{ repo, bin?, sessionId?, serverName? }`。
+- 边界：`GET` 返回 405；未指定仓库 / 二进制、CLI 未返回 JSON 时给出可读错误，不发起会话；已对齐时不新建/不发送。
+- 测试：`node --test scripts/test-host-routes.mjs`（7 个自动对齐用例）。
 
 ## 全工作区管理页（设置页 `AOCI 全工作区`）
 
